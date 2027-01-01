@@ -3394,7 +3394,7 @@ const son=(()=>{ const N=SON.o.length+1,OT=new Float32Array(N*4*4),tO=new THREE.
    Проснуться раньше: кнопка, Esc или лестница. Сон длится столько, сколько звучит son.mp3, а без него — две с половиной минуты. */
 { const S=son,P=S.P,K=kino,gv=gEl('stak'),sk=gEl('skip'),tip=gEl('tip'),U=S.q.material.uniforms,s3=x=>{x=clamp(x,0,1);return x*x*(3-2*x);},L=(t,a,b)=>s3((t-a)/(b-a)),LONG=150,LMIN=110,LMAX=205,sE=new THREE.Euler(0,0,0,'YXZ');
   S.T=LONG;gv.muted=true;S.gv=0;
-  S.load=()=>{ S.au.load();if(S.gv>0)return;S.gv=1;gv.preload='auto';gv.src='stakan.mp4?v=02b3a4';gv.load();const p=gv.play();if(p&&p.then)p.then(()=>{if(K.s!==4){gv.pause();gv.currentTime=0;}},()=>{}); };   // короткий пуск нужен телефонам: иначе они не качают ролик заранее
+  S.load=()=>{ S.au.load();if(S.gv>0)return;S.gv=1;gv.preload='auto';gv.src='stakan.mp4?v=c093c1';gv.load();const p=gv.play();if(p&&p.then)p.then(()=>{if(K.s!==4){gv.pause();gv.currentTime=0;}},()=>{}); };   // короткий пуск нужен телефонам: иначе они не качают ролик заранее
   gv.addEventListener('loadeddata',()=>{S.gv=2;});gv.addEventListener('error',()=>{S.gv=-1;});
   // главные предметы вступления: кто, с какого мига, рост (логарифм), вытянутость
   { const near=(ty,x,z)=>S.OB.filter(o=>o.t===ty).sort((a,b)=>Math.hypot(a.p[0]-x,a.p[2]-z)-Math.hypot(b.p[0]-x,b.p[2]-z))[0],H=(ty,x,z,on,g,v)=>{const o=near(ty,x,z);o.on=on;o.h={g,v};};
