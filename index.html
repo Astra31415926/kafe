@@ -89,6 +89,14 @@ canvas{display:block;position:fixed;inset:0;outline:none}
 .walk.kino #act{left:var(--ax,50%);bottom:max(4.5vh,26px)}.kino:not(.kv) #say{left:max(3vw,18px);transform:none;max-width:min(29vw,430px);text-align:left;bottom:max(6vh,30px)}
 .kv.kino.guide #act{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 20px)}.kv.kino.guide #say{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 74px)}.kv.kino.guide #act.show~#say{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 92px)}
 #msg{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-size:18px;text-align:center;max-width:80vw;line-height:1.5}
+/* ТАЙМЕР ДЛЯ ПРАВОК: начало (временный, потом убрать) */
+#tmr{display:none;position:fixed;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));z-index:60;pointer-events:auto;cursor:pointer;align-items:center;gap:12px;padding:7px 15px 7px 9px;border:1px solid #f2c230;border-radius:12px;background:#0a0c18;color:#fff8e6;font-family:Arial,Helvetica,sans-serif;text-align:left;-webkit-tap-highlight-color:transparent}
+#tmr.on{display:flex}#tmr b{font-size:28px;line-height:1;font-variant-numeric:tabular-nums}#tmr span{font-size:14px;line-height:1.25;color:#ffe08a;white-space:nowrap}
+#tmr i{width:34px;height:34px;border-radius:50%;background:#f2c230;position:relative;flex:none}
+#tmr i:before{content:"";position:absolute;left:11px;top:10px;width:4px;height:14px;border-left:4px solid #191405;border-right:4px solid #191405}
+#tmr.stop i:before{left:13px;top:9px;width:0;height:0;border-left:12px solid #191405;border-right:0;border-top:8px solid transparent;border-bottom:8px solid transparent}
+#tmr.stop{background:#7a1f12}
+/* ТАЙМЕР: конец */
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
@@ -97,6 +105,7 @@ canvas{display:block;position:fixed;inset:0;outline:none}
 <body>
 <div id="veil"></div>
 <div id="film"><video muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback preload="none" tabindex="-1"></video><video id="stak" muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback preload="none" tabindex="-1"></video><i></i></div>
+<button id="tmr" aria-label="Пауза"><i></i><b>0:00</b><span></span></button>
 <div id="hud">
   <div id="msg"></div>
   <button id="enter" hidden>Войти в картину</button>
@@ -1607,8 +1616,20 @@ function stepW(rt,dt){ if(flyOK){veilStep(rt);hod.tick(dt);}
 // если видеокарта не успевает, плавно снижаем разрешение кадра
 let pr=renderer.getPixelRatio(),acc=0,cnt=0;
 let lite=false;function adapt(ms){if(ms>400)return;acc+=ms;if(++cnt<50)return;const a=acc/cnt;acc=cnt=0;if(a>27&&pr>.7){pr=Math.max(.7,pr*.85);renderer.setPixelRatio(pr);resize();}else if(a>34&&pr<=.71&&!lite){lite=true;newTrees.traverse(m=>{if(m.isInstancedMesh)m.count=Math.floor(m.count*.5);});}}
+/* ТАЙМЕР ДЛЯ ПРАВОК: начало (временный, потом убрать). Время идёт от нажатия «Войти в картину»; пауза — клавиша P или нажатие на таймер */
+const TM={t:0,p:false,m:'frame',s:'',NOM:{"Полёт": 0, "Перед кафе": 34.61, "За столиком": 53.85, "Мимо столиков": 87.26, "Человек в дверях": 97.5, "В зале, стойка": 120.43, "Женщина в зелёном": 138.94, "Бармен и абсент": 163.88, "Сон: начало": 193.74, "Сон: зал": 219.74, "Сон: дверь": 239.07, "Сон: выход на террасу": 257.26, "Сон: среди столиков": 270.46, "Сон: площадь": 305.79, "Сон: свободная прогулка": 330.45},sk:false,wv:[],log:[]};
+{ const b=gEl('tmr'),n=b.querySelector('b'),c=b.querySelector('span');let sh='';
+  const draw=()=>{const q=Math.floor(TM.t),x=Math.floor(q/60)+':'+String(q%60).padStart(2,'0')+'|'+(TM.p?'Пауза · ':'')+TM.s;if(x===sh)return;sh=x;n.textContent=x.split('|')[0];c.textContent=x.split('|')[1];};
+  TM.at=s=>{ if(s===TM.s)return;if(TM.sk&&TM.NOM[s]>TM.t)TM.t=TM.NOM[s];if(s!=='Полёт'&&s!=='Перед кафе')TM.sk=false;TM.s=s;TM.log.push([s,+TM.t.toFixed(2)]); };
+  TM.tick=dt=>{ if(mode!==TM.m){if(mode==='in'){TM.t=0;TM.s='';TM.sk=false;TM.at('Полёт');}else if(mode==='walk')TM.at('Перед кафе');else if(mode==='out')TM.at('Возвращение');TM.m=mode;b.classList.toggle('on',mode!=='frame');}if(mode!=='frame'){TM.t+=dt;draw();} };
+  TM.pause=()=>{ if(mode==='frame')return;TM.p=!TM.p;b.classList.toggle('stop',TM.p);const V=[...document.querySelectorAll('#film video')];
+    if(TM.p){TM.wv=V.filter(v=>!v.paused&&!v.ended);TM.wv.forEach(v=>v.pause());snd.ctx&&snd.ctx.suspend();}else{TM.wv.forEach(v=>{const p=v.play();p&&p.catch&&p.catch(()=>{});});TM.wv=[];snd.ctx&&snd.ctx.resume();}draw();b.blur(); };
+  b.addEventListener('click',e=>{e.stopPropagation();TM.pause();});b.addEventListener('pointerdown',e=>e.stopPropagation());
+  addEventListener('keydown',e=>{ if(e.code==='KeyP'&&!e.repeat&&!e.ctrlKey&&!e.metaKey){e.preventDefault();e.stopImmediatePropagation();TM.pause();}else if(TM.p&&e.code!=='Escape'){e.preventDefault();e.stopImmediatePropagation();} },true);
+  document.addEventListener('visibilitychange',()=>{if(TM.p&&!document.hidden)setTimeout(()=>{if(TM.p){snd.ctx&&snd.ctx.suspend();document.querySelectorAll('#film video').forEach(v=>v.pause());}},0);}); }
+/* ТАЙМЕР: конец */
 let last=performance.now(),auto=true;
-renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);adapt(now-last);last=now;if(!auto)return;step(dt);guideTags();if(!(flyOK&&kino.k>.999&&!son.on))draw();});   // пока ролик закрывает экран, зал не рисуем
+renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);adapt(now-last);last=now;if(!auto||TM.p)return;TM.tick(dt);step(dt);guideTags();if(!(flyOK&&kino.k>.999&&!son.on))draw();});   // пока ролик закрывает экран, зал не рисуем
 
 /* ───────────── КАФЕ: настоящие стены, проёмы, зал, навес, фонарь, мебель ─────────────
    Свет рассчитан заранее: мягкие тени от людей и мебели, отражённый свет от стен. */
@@ -2515,7 +2536,7 @@ const plen=(()=>{ const m=new THREE.ShaderMaterial({depthTest:false,depthWrite:f
     n.buffer=noise();n.loop=true;f.type='bandpass';f.Q.value=.9;f.frequency.setValueAtTime(220,T);f.frequency.linearRampToValueAtTime(760,T+L1*.72);f.frequency.linearRampToValueAtTime(240,T+L1+.5);f.frequency.linearRampToValueAtTime(150,T+L);
     a.gain.setValueAtTime(.0001,T);a.gain.linearRampToValueAtTime(.16,T+L1*.72);a.gain.linearRampToValueAtTime(.035,T+L1+.4);a.gain.linearRampToValueAtTime(.0001,T+L);n.connect(f);f.connect(a);a.connect(snd.mut);n.start(T);n.stop(T+L+.05); };
 }
-function skipFly(){ if(blink.t>=0)return;const TE=ROUTE[ROUTE.length-1][0];
+function skipFly(){ if(blink.t>=0)return;if(mode!=='out')TM.sk=true;const TE=ROUTE[ROUTE.length-1][0];
   if(scn.s&&scn.s<8&&mode==='walk'){veilGo(()=>scn.skip());return;}if(mode==='in'&&tr.t>.5&&tr.t<LIFE.at-.4)veilGo(()=>{hush();tr.t=LIFE.at-.001;LIFE.w=LIFE.hold;tr.r=0;});else if(mode==='out'&&home.on&&home.t>.8&&home.t<home.R0)veilGo(()=>home.finish()); }
 gEl('skip').addEventListener('click',e=>{e.stopPropagation();skipFly();});gEl('skip').addEventListener('pointerdown',e=>e.stopPropagation());
 gst.unpack=async J=>{ const raw=new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(J.d),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),n=J.n,m=J.u.length;let o=0;
@@ -3576,39 +3597,39 @@ for(const f of folk)if(f.i===12||f.i===13){f.mesh.removeFromParent();f.up=1;}
   /* — вечер — */
   const vecher=function*(){
     yield*til(()=>S.s>=8,90);yield*sec(.25);R.face=F(9);yield*til(()=>S.canSit&&!S.lock,8);yield*sec(.4);
-    R.path([[2.3,-10.68],[.80,-9.02]],.95);yield*til(()=>!R.w,16);S.sit();yield*til(()=>S.f===3,6);
+    TM.at('За столиком');R.path([[2.3,-10.68],[.80,-9.02]],.95);yield*til(()=>!R.w,16);S.sit();yield*til(()=>S.f===3,6);
     { let t=0;while(!S.told&&t<60){if(S.sp===9)R.face=F98;else if(S.sp===8)R.face=F89;else if(talk.on&&talk.on.i==='godi')R.face=()=>[.16,.80,-9.95];t+=yield;} }
     yield*sec(.7);S.up();R.face=F(3);yield*til(()=>S.f===0,5);
     // мимо столиков: один шутит, другой разглядывает
-    R.path([[.45,-8.42],[.02,-8.05],[-.16,-7.30],[.45,-6.68],[1.5,-6.52],[2.35,-7.15],[2.62,-8.8],[2.25,-10.5],[1.0,-11.35],[-.6,-11.44],[-1.42,-11.37]],.9);R.pt=-.03;
+    TM.at('Мимо столиков');R.path([[.45,-8.42],[.02,-8.05],[-.16,-7.30],[.45,-6.68],[1.5,-6.52],[2.35,-7.15],[2.62,-8.8],[2.25,-10.5],[1.0,-11.35],[-.6,-11.44],[-1.42,-11.37]],.9);R.pt=-.03;
     yield*til(reach(0));R.v1=.32;yield*tell('serj',F(3));R.v1=.55;yield*til(()=>!R.w||R.w.s>=R.w.mk[2]-.35);R.v1=.10;yield*tell('ohaj',F(2));R.face=null;R.v1=1.12;
     // человек в дверях
-    yield*til(()=>S.g>=1||!R.w,25);R.face=F(0);yield*til(()=>S.g>=3,30);yield*sec(.5);S.tap(0,0);yield*til(()=>S.g>=7,14);
+    TM.at('Человек в дверях');yield*til(()=>S.g>=1||!R.w,25);R.face=F(0);yield*til(()=>S.g>=3,30);yield*sec(.5);S.tap(0,0);yield*til(()=>S.g>=7,14);
     // зал
-    R.path([[-2.45,-11.52],[-3.4,-11.66],[-4.5,-12.15],[-4.93,-13.3],[-4.98,-14.75]],.95);R.face=null;yield*til(()=>pos.x<-2.75||!R.w,10);S.sp=4;say('tut');yield*til(()=>!talk.on,8);
+    TM.at('В зале, стойка');R.path([[-2.45,-11.52],[-3.4,-11.66],[-4.5,-12.15],[-4.93,-13.3],[-4.98,-14.75]],.95);R.face=null;yield*til(()=>pos.x<-2.75||!R.w,10);S.sp=4;say('tut');yield*til(()=>!talk.on,8);
     R.face=HO;yield*til(()=>!R.w||Math.hypot(pos.x-host.x,pos.z-host.z)<3.4,12);yield*look(HO,2);S.sp=-1;say(0);yield*til(()=>!talk.on,8);R.path([[-5.06,-15.55]],.6);yield*til(()=>!R.w,6);yield*sec(.5);say(2);yield*til(()=>!talk.on,8);yield*sec(.4);
     // женщина в зелёном
-    R.face=DA;R.path([[-5.10,-16.3],[-5.02,-17.10]],.62);yield*til(()=>!R.w,10);S.sit(1);yield*til(()=>S.f===3,6);yield*til(()=>talk.on&&talk.on.i==='vyzn',24);yield*til(()=>!talk.on,9);yield*sec(1.3);S.up();yield*til(()=>S.f===0,5);
+    TM.at('Женщина в зелёном');R.face=DA;R.path([[-5.10,-16.3],[-5.02,-17.10]],.62);yield*til(()=>!R.w,10);S.sit(1);yield*til(()=>S.f===3,6);yield*til(()=>talk.on&&talk.on.i==='vyzn',24);yield*til(()=>!talk.on,9);yield*sec(1.3);S.up();yield*til(()=>S.f===0,5);
     // абсент: бармен готовит, «Выпить» — по кнопке или через несколько секунд само
-    R.ok=true;R.face=()=>[-6.7,1.35,-16.6];yield*sec(.5);if(absn.s===0)absn.press();yield*til(()=>absn.s===2||N.on,60);{let t=0;while(absn.s===2&&!N.on&&t<7)t+=yield;}if(absn.s===2&&!N.on)absn.press();yield*til(()=>N.on,20);
+    TM.at('Бармен и абсент');R.ok=true;R.face=()=>[-6.7,1.35,-16.6];yield*sec(.5);if(absn.s===0)absn.press();yield*til(()=>absn.s===2||N.on,60);{let t=0;while(absn.s===2&&!N.on&&t<7)t+=yield;}if(absn.s===2&&!N.on)absn.press();yield*til(()=>N.on,20);
   };
   /* — под абсентом — */
   const D1=[-2.28,-11.36];
-  const sonnyj=function*(){ N.T=1e5;S.manTo(D1[0],D1[1],1.5,0,0);
+  const sonnyj=function*(){ TM.at('Сон: начало');N.T=1e5;S.manTo(D1[0],D1[1],1.5,0,0);
     while(N.ph===1&&N.t<26)yield;R.bz=null;R.face=null;N.release();R.v=.28;R.bb=.35;R.pt=.02;
-    R.path([[-4.72,-15.2],[-4.96,-15.62]],.5);yield*sec(1.0);yield*tell('s_hoz',HO,5);yield*sec(.9);
+    TM.at('Сон: зал');R.path([[-4.72,-15.2],[-4.96,-15.62]],.5);yield*sec(1.0);yield*tell('s_hoz',HO,5);yield*sec(.9);
     R.face=DA;R.path([[-5.10,-16.25],[-5.03,-16.90],[-4.62,-16.82]],.58);yield*til(reach(1),10);R.h=-.42;yield*til(()=>!R.w,6);yield*sec(.5);yield*tell('s_zhin',DA);yield*sec(1.6);R.h=0;
     // он стоит в дверях спиной к нам; оборачивается и уступает дорогу
-    R.face=null;R.pt=.03;R.path([[-5.02,-16.86],[-5.10,-16.2],[-4.94,-14.2],[-4.72,-12.75],[-4.1,-11.95],[-3.52,-11.55]],.85);yield*til(reach(3),16);R.face=F(0);yield*sec(.5);
+    TM.at('Сон: дверь');R.face=null;R.pt=.03;R.path([[-5.02,-16.86],[-5.10,-16.2],[-4.94,-14.2],[-4.72,-12.75],[-4.1,-11.95],[-3.52,-11.55]],.85);yield*til(reach(3),16);R.face=F(0);yield*sec(.5);
     for(let t=0;t<2.1;){const k=sm(t/2.1);S.manTo(D1[0],D1[1],1.5+(4.62-1.5)*k,k*5.2,.32*Math.sin(Math.PI*k));t+=yield;}S.manTo(D1[0],D1[1],4.62-2*Math.PI,0,0);yield*til(()=>!R.w,8);yield*tell('s_dver',F(0));yield*sec(.35);
     R.man=(function*(){const A=[-1.86,-12.34];for(let t=0;t<2.3;){const k=sm(t/2.3),q=sm(k*1.25);S.manTo(D1[0]+(A[0]-D1[0])*q,D1[1]+(A[1]-D1[1])*k,-1.66+1.25*k,k*7.6,.7*Math.sin(Math.PI*k));t+=yield;}yield*til(()=>pos.x>-.2,20);for(let t=0;t<2.6;){const k=sm(t/2.6);S.manTo(...A,-.41+1.05*k,k*4,.22*Math.sin(Math.PI*k));t+=yield;}})();yield*sec(1.5);
-    R.face=null;R.pt=.13;R.path([[-2.45,-11.66],[-1.5,-11.58],[.7,-11.5],[2.2,-10.6],[2.66,-8.9],[2.38,-7.2],[1.5,-6.52],[.55,-6.72],[.12,-7.35],[-.04,-7.95]],.98);yield*til(reach(7),40);R.pt=-.02;yield*til(()=>!R.w||R.w.L-R.w.s<.75,8);
+    TM.at('Сон: выход на террасу');R.face=null;R.pt=.13;R.path([[-2.45,-11.66],[-1.5,-11.58],[.7,-11.5],[2.2,-10.6],[2.66,-8.9],[2.38,-7.2],[1.5,-6.52],[.55,-6.72],[.12,-7.35],[-.04,-7.95]],.98);yield*til(reach(7),40);R.pt=-.02;yield*til(()=>!R.w||R.w.L-R.w.s<.75,8);
     // среди столиков: те же люди
-    yield*tell('s_porig',F(4));yield*sec(.5);if(!R.w)R.path([[-.02,-8.2],[.02,-8.5]],.10);yield*tell('s_krad',F(3));yield*sec(.6);yield*tell('s_cher',F(2));yield*sec(.7);yield*tell('s_brat',F(8));yield*sec(.7);yield*tell('s_kap',F(9));yield*sec(.9);
+    TM.at('Сон: среди столиков');yield*tell('s_porig',F(4));yield*sec(.5);if(!R.w)R.path([[-.02,-8.2],[.02,-8.5]],.10);yield*tell('s_krad',F(3));yield*sec(.6);yield*tell('s_cher',F(2));yield*sec(.7);yield*tell('s_brat',F(8));yield*sec(.7);yield*tell('s_kap',F(9));yield*sec(.9);
     // на площадь
-    R.face=null;R.pt=.16;R.path([[.18,-7.4],[.65,-6.7],[1.7,-6.35],[3.6,-5.9],[5.6,-5.3],[7.1,-5.0]],.95);yield*til(reach(2),20);yield*sec(.4);S.sp=-1;say('s_dar');yield*til(()=>!R.w,24);
+    TM.at('Сон: площадь');R.face=null;R.pt=.16;R.path([[.18,-7.4],[.65,-6.7],[1.7,-6.35],[3.6,-5.9],[5.6,-5.3],[7.1,-5.0]],.95);yield*til(reach(2),20);yield*sec(.4);S.sp=-1;say('s_dar');yield*til(()=>!R.w,24);
     R.face=()=>[11.9,5.9,-13.8];yield*sec(2.6);S.sp=-1;say('s_neb');yield*til(()=>!talk.on,14);R.face=()=>[7.3,3.4,-15];yield*sec(3.2);
-    N.T=N.t+150;R.free=true; };
+    TM.at('Сон: свободная прогулка');N.T=N.t+150;R.free=true; };
   R.begin=()=>{ grabV();R.on=true;R.used=R.ok=R.free=false;R.idle=9;R.face=R.bz=R.w=R.man=null;R.v=R.a=R.rl=0;R.bb=1;R.h=0;R.pt=-.03;R.ly=R.y;R.lp=R.p;R.ss=false;R.tt=0;held.clear();R.kx=R.ky=0;hud.add('rt');talk.in=true;talk.visit=1;talk.said=2;talk.q=[];talk.pool=[4,3,5];R.g=vecher();R.g.next(0);R.n++; };
   R.off=()=>{ if(!R.on)return;R.on=false;R.hv=0;if(N.on)S.h=0;R.g=R.w=R.bz=R.face=R.man=null;hud.remove('rt');scn.man0&&scn.man0();keys.clear();guide.go=null;guide.hold=guide.fwd=0;vel.set(0,0,0);if(mode==='walk'){controls.enabled=!guide.on;startGuide();guide.pg=guide.pitch;}if(N.on&&N.T>1e4)N.T=N.t+150; };
   // каждый кадр, после всех движений
@@ -3626,7 +3647,7 @@ for(const f of folk)if(f.i===12||f.i===13){f.mesh.removeFromParent();f.up=1;}
   R.tipOff=dt=>{if(R.tf>0&&(R.tf-=dt)<=0)tip.classList.remove('show');};
 }
 
-window.painting={RT,GOL,gosti,dama,of2,posuda,scn,ofic,LIFE,pan,salonG,tour,UPATH,DPATH,stepY,hod,movers,ladies,son,sled,plen,OFQ,xSet,kino,pj,spline:splineAt,home,skipFly,blink,smokeM,wish,mir2:mir,fly:{ROUTE,flyAt,wave,gst,orig,scene,hallG,T:()=>tr},up:{absn,climb,zone:()=>zone,setZone,host,talk,say,snd,mir,fireG,hallG,VOD,collU,boxU,vel},salonG,SAL,folk2,shutA:shut,newTrees,oldCrowns,G,starsM:()=>starsM,skyG,moths,paper,open_,shut,shutM:()=>shutM,sky,THREE,rings,SPOT,guide,goSpot,goTo,findPath,aimAt,wallHit,guideOn,ringsOn,guideTags,collide,busyAt,folk,lady,lady2,CITY,key:()=>{paintGoal=1-paintGoal;},step,render:draw,stop:()=>{auto=false},pos,camera,keys,enter,exit,colliders,boxes,mode:()=>mode,uDis,renderer};
+window.painting={TM,RT,GOL,gosti,dama,of2,posuda,scn,ofic,LIFE,pan,salonG,tour,UPATH,DPATH,stepY,hod,movers,ladies,son,sled,plen,OFQ,xSet,kino,pj,spline:splineAt,home,skipFly,blink,smokeM,wish,mir2:mir,fly:{ROUTE,flyAt,wave,gst,orig,scene,hallG,T:()=>tr},up:{absn,climb,zone:()=>zone,setZone,host,talk,say,snd,mir,fireG,hallG,VOD,collU,boxU,vel},salonG,SAL,folk2,shutA:shut,newTrees,oldCrowns,G,starsM:()=>starsM,skyG,moths,paper,open_,shut,shutM:()=>shutM,sky,THREE,rings,SPOT,guide,goSpot,goTo,findPath,aimAt,wallHit,guideOn,ringsOn,guideTags,collide,busyAt,folk,lady,lady2,CITY,key:()=>{paintGoal=1-paintGoal;},step,render:draw,stop:()=>{auto=false},pos,camera,keys,enter,exit,colliders,boxes,mode:()=>mode,uDis,renderer};
 </script>
 </body>
 </html>
