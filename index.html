@@ -79,6 +79,7 @@ canvas{display:block;position:fixed;inset:0;outline:none}
 #stak{opacity:0;transform-origin:50% 50%}
 .kino.pit #act,.kino.pit #skip,.kino.pit #say{visibility:hidden}
 .walk.son #skip{display:block;opacity:1;color:#fff6e0;background:rgba(9,11,34,.80);pointer-events:auto;transition:opacity .7s}.walk.son #skip:hover{opacity:1}.guide.son #skip{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 224px)}
+.rt #spots,.rt #modeBtn,.rt #hint,.rt #dot,.rt #gf{visibility:hidden!important}.walk.rt #tip{display:block}
 .son #spots,.son #modeBtn,.son #hint,.son #dot,.son #act{visibility:hidden}.walk.son #tip{display:block}
 #gbar,#out,#sndBtn{transition:opacity .7s}.whl #gbar,.whl #out,.whl #sndBtn,.whl #sndPan,.whl #skip{opacity:0!important;pointer-events:none!important}.whl #gbar button{pointer-events:none}
 @media (max-height:520px){.guide.son #skip{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 78px)}}
@@ -1283,8 +1284,9 @@ btn.addEventListener('click',enter); canvas.addEventListener('click',e=>{ if(fly
 document.getElementById('out').addEventListener('click',exit);
 controls.addEventListener('unlock',()=>{if(flyOK&&son.on&&mode==='walk'){son.esc=performance.now();son.wake('bar');return;}if(flyOK&&kino.s&&mode==='walk'){kino.leave();return;}if(mode==='walk'||mode==='in')exit();});
 addEventListener('keydown',e=>{ if(e.code==='Enter'&&mode==='frame'){e.preventDefault();enter();return;}
-  if(flyOK&&kino.s&&mode==='walk'){ if(e.code==='Escape')kino.leave();else if((e.code==='Space'||e.code==='Enter')&&!e.repeat){kino.s===3?absn.press():kino.skip();}else if(kino.s===3&&MOVE[e.code]&&!e.ctrlKey&&!e.metaKey){kino.leave();if(!(guide.on&&/^Arrow(Left|Right)$/.test(e.code)))keys.add(MOVE[e.code]);}if(e.code!=='KeyE')e.preventDefault();return; }
+  if(flyOK&&kino.s&&mode==='walk'){ if(e.code==='Escape')kino.leave();else if((e.code==='Space'||e.code==='Enter')&&!e.repeat){kino.s===3?absn.press():kino.skip();}else if(kino.s===3&&!RT.on&&MOVE[e.code]&&!e.ctrlKey&&!e.metaKey){kino.leave();if(!(guide.on&&/^Arrow(Left|Right)$/.test(e.code)))keys.add(MOVE[e.code]);}if(e.code!=='KeyE')e.preventDefault();return; }
   if(e.code==='Escape'){if(flyOK&&son.on){if(performance.now()-(son.esc||-1e4)>700)son.wake('bar');return;}if(!(performance.now()-(kino.esc||-1e4)<700))exit();return;}
+  if(RT&&RT.on&&mode==='walk'&&!((e.code==='Space'||e.code==='Enter')&&scn.s<8)){if(RT.key(e.code,1)||e.code==='Space'||e.code==='Enter')e.preventDefault();return;}
   if(tour.on&&mode==='walk'){if((e.code==='Space'||e.code==='Enter')&&!e.repeat)tour.skip();const m=MOVE[e.code];if(m&&!e.ctrlKey&&!e.metaKey&&!(guide.on&&/^Arrow(Left|Right)$/.test(e.code)))keys.add(m);e.preventDefault();return;}
   if((e.code==='Space'||e.code==='Enter')&&(mode==='in'||mode==='out'||flyOK&&scn.lock)&&!e.repeat){skipFly();e.preventDefault();return;}
   if(guide.on&&mode==='walk'&&(e.code==='ArrowLeft'||e.code==='ArrowRight')){if(!e.repeat)spin(e.code==='ArrowLeft'?1:-1,true);e.preventDefault();return;}
@@ -1292,12 +1294,14 @@ addEventListener('keydown',e=>{ if(e.code==='Enter'&&mode==='frame'){e.preventDe
 addEventListener('keyup',e=>{if(guide.on&&/^Arrow(Left|Right)$/.test(e.code))spin(0,false);const m=MOVE[e.code];if(m)keys.delete(m);});
 addEventListener('blur',()=>keys.clear());
 // запасной обзор перетаскиванием (если браузер не дал захватить мышь) и касания
+var RT={on:false};
 const eul=new THREE.Euler(0,0,0,'YXZ');let dragged=false;const mouse=V(0,0,0);
 function turn(dx,dy,k){eul.setFromQuaternion(camera.quaternion);eul.y-=dx*k;eul.x=clamp(eul.x-dy*k,-1.5,1.5);eul.z=0;camera.quaternion.setFromEuler(eul);}
 const ptr=new Map(), stick={x:0,y:0};
 canvas.addEventListener('pointerdown',e=>{dragged=false;mouse.set(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1,0);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,move:!guide.on&&e.pointerType!=='mouse'&&e.clientX<innerWidth*.45});});
 addEventListener('pointermove',e=>{ mouse.set(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1,0);
   const p=ptr.get(e.pointerId);if(!p||mode!=='walk'||controls.isLocked)return;
+  if(RT.on){const k=e.pointerType==='mouse'?.0030:.0046;if(Math.hypot(e.clientX-p.sx,e.clientY-p.sy)>4)dragged=true;if(!kino.s)RT.nudge((e.clientX-p.x)*k,(e.clientY-p.y)*k);p.x=e.clientX;p.y=e.clientY;return;}
   if(tour.on){const k=e.pointerType==='mouse'?.0030:.0042;tour.nudge((e.clientX-p.x)*k,(e.clientY-p.y)*k);p.x=e.clientX;p.y=e.clientY;return;}
   const zk=panOK&&pan.hz?pan.cz:1;if(ptr.size>1&&panOK&&pan.k>.6){dragged=true;p.x=p.sx=e.clientX;p.y=p.sy=e.clientY;return;}   // два пальца в снимке только приближают
   if(p.move){stick.x=clamp((e.clientX-p.sx)/60,-1,1);stick.y=clamp((e.clientY-p.sy)/60,-1,1);}
@@ -1453,7 +1457,7 @@ function goTo(x,z,look){ if(mode!=='walk'||flyOK&&(kino.s||scn.lock))return; if(
   const c=new THREE.CatmullRomCurve3(Q.map(p=>V(p[0],0,p[1])),false,'centripetal'),L=c.getLength();if(L<.12)return;c.arcLengthDivisions=Math.min(1200,Q.length*12);c.updateArcLengths();
   const e=Q[Q.length-1],k=look&&{y:yawTo(e[0],e[1],look[0],look[2]),p:Math.atan2(look[1]-1.66-(zone==='u'?UPY:0),Math.hypot(look[0]-e[0],look[2]-e[1]))-.07};
   guide.go={c,L,t:0,T:clamp(L/2.1,.9,22),y0:guide.yaw,p0:guide.pitch,look:k,free:!guide.on||!k};guide.hold=0;guide.fwd=0;guide.moved++;vel.set(0,0,0);mark.q.position.set(e[0],zone==='u'?UPY+.07:floorY(e[0],e[1]),e[1]);tipSpot(); }
-const goSpot=i=>{if(flyOK&&scn.lock)return;const s=SPOT[i];if(s.sit){scn.sit(s.sit>1?1:0);return;}if(flyOK&&scn.gate()&&pos.x>-2.4){goTo(...scn.DS,[-2.3,1.6,-11.38]);return;}if(s.up){climb(s.up);return;}const o=pos.x>-2.4,e=o?[-4.35,-11.62]:[.62,-11.35];
+const goSpot=i=>{if(RT.on)return;if(flyOK&&scn.lock)return;const s=SPOT[i];if(s.sit){scn.sit(s.sit>1?1:0);return;}if(flyOK&&scn.gate()&&pos.x>-2.4){goTo(...scn.DS,[-2.3,1.6,-11.38]);return;}if(s.up){climb(s.up);return;}const o=pos.x>-2.4,e=o?[-4.35,-11.62]:[.62,-11.35];
   if(mode!=='walk'||tour.on)return;if(flyOK&&(son.on||kino.s)){goTo(e[0],e[1],o?[-6.4,1.35,-16.2]:[4.6,1.9,-15.2]);return;}
   tour.go([...findPath(o?-1.9:-3.0,-11.32),[o?-2.9:-1.9,-11.33],e],o?'hall':'out',0);};
 // куда показывает палец, мышь или середина экрана
@@ -1462,8 +1466,8 @@ function aimAt(nx,ny){ pickR.setFromCamera(pickV.set(nx,ny),camera);const o=pick
   if(guide.rings){let b=-1,bd=1e9;SPOT.forEach((s,i)=>{if(s.u.uK.value<.25)return;const q=V(s.x,.15+s.h,s.z),f=q.clone().sub(o).dot(d);if(f<=0)return;const r=pickR.ray.distanceToPoint(q)/Math.max(.45,f*.080);if(r<.85&&r<bd&&wallHit(pos.x,pos.z,s.x,s.z)>.98){bd=r;b=i;}});if(b>=0)return{spot:b};}
   if(d.y>-.02)return null;let t=Math.min((o.y-(zone==='u'?UPY+.07:.03))/-d.y,45/Math.hypot(d.x,d.z)),x=o.x+d.x*t,z=o.z+d.z*t;const w=wallHit(pos.x,pos.z,x,z),L=Math.hypot(x-pos.x,z-pos.z);
   if(w<1){const k=Math.max(0,w-.5/L);x=pos.x+(x-pos.x)*k;z=pos.z+(z-pos.z)*k;}return{x,z}; }
-function tapGround(nx,ny){if(flyOK&&scn.tap(nx,ny))return;if(zone==='s'){const f=V(0,0,-1).applyQuaternion(camera.quaternion),h=pos.x<-7.6?(pos.z<-9.3?-f.z:-f.z-f.x):pos.x>-4.2?(pos.z<-8.7?f.z:f.z*.3-f.x):-f.x;climb(h>0?1:-1);return;}const q=aimAt(nx,ny);if(!q)return;if(q.spot!==undefined)goSpot(q.spot);else goTo(q.x,q.z);}
-function tipSpot(){ const t=gEl('tip'),s=!guide.on||guide.go||flyOK&&scn.lock?'':!guide.moved&&hintT<9?'Нажмите туда, куда хотите подойти':!guide.turned&&guide.moved<3&&hintT<20?'Стрелками внизу можно осмотреться':'';t.textContent=s;t.classList.toggle('show',!!s); }
+function tapGround(nx,ny){if(RT.on)return;if(flyOK&&scn.tap(nx,ny))return;if(zone==='s'){const f=V(0,0,-1).applyQuaternion(camera.quaternion),h=pos.x<-7.6?(pos.z<-9.3?-f.z:-f.z-f.x):pos.x>-4.2?(pos.z<-8.7?f.z:f.z*.3-f.x):-f.x;climb(h>0?1:-1);return;}const q=aimAt(nx,ny);if(!q)return;if(q.spot!==undefined)goSpot(q.spot);else goTo(q.x,q.z);}
+function tipSpot(){ const t=gEl('tip'),s=!guide.on||RT.on||guide.go||flyOK&&scn.lock?'':!guide.moved&&hintT<9?'Нажмите туда, куда хотите подойти':!guide.turned&&guide.moved<3&&hintT<20?'Стрелками внизу можно осмотреться':'';t.textContent=s;t.classList.toggle('show',!!s); }
 function ringsOn(v){ guide.rings=v; }
 function guideOn(v){ guide.on=v;hud.toggle('guide',v);stick.x=stick.y=0; }
 function startGuide(){ eul.setFromQuaternion(camera.quaternion);guide.yaw=guide.goal=eul.y;guide.pitch=eul.x;guide.pg=-.05;guide.yv=0;guide.go=null;guide.hold=guide.fwd=0;tipSpot(); }
@@ -1486,7 +1490,7 @@ function navStep(dt){ const g=guide;if(g.go&&(keys.has('f')||keys.has('b')||keys
     g.pitch+=(g.pg-g.pitch)*(1-Math.exp(-dt*2.2));ge.set(g.pitch,g.yaw,0);camera.quaternion.setFromEuler(ge); }
   return !!g.go; }
 // круги и подписи: видны рядом, за стенами прячутся, не налезают друг на друга
-function guideTags(){ const act=mode==='walk'&&!(flyOK&&scn.lock)&&!tour.on&&!(flyOK&&(kino.s||son.on)),w=innerWidth,h=innerHeight,L=[];rings.visible=act;camera.updateMatrixWorld();
+function guideTags(){ const act=mode==='walk'&&!RT.on&&!(flyOK&&scn.lock)&&!tour.on&&!(flyOK&&(kino.s||son.on)),w=innerWidth,h=innerHeight,L=[];rings.visible=act;camera.updateMatrixWorld();
   const mk=mark.u.uK;mk.value+=((act&&guide.go?1:0)-mk.value)*.14;mark.q.visible=mk.value>.02;
   const aim=act&&!guide.on&&!guide.go?aimAt(0,0):null;guide.aim=aim&&aim.spot!==undefined?aim.spot:-1;
   SPOT.forEach((s,i)=>{ const d=Math.hypot(s.x-pos.x,s.z-pos.z),k=s.u.uK,want=act&&guide.rings&&(!s.sit||flyOK&&(s.sit>1?!!dama.seat&&pos.x<-2.4&&!scn.lock&&!dreamOn():scn.canSit))&&(s.f||'g')===zone?clamp((d-.9)/.5,0,1)*clamp((26-d)/6,0,1)*(guide.aim===i?1.25:.9):0;k.value+=(want-k.value)*.12;s.ring.visible=k.value>.02;const sc=clamp(.22+d*.026,.25,.70),ta=clamp(.80-Math.atan2(camera.position.y-(s.h||.03),d),0,.80);s.ring.scale.setScalar(sc);s.ring.rotation.set(ta,Math.atan2(camera.position.x-s.x,camera.position.z-s.z),0,'YXZ');s.ring.position.y=(s.h||floorY(s.x,s.z))+Math.sin(ta)*sc*.42; }); }
@@ -1564,7 +1568,7 @@ function stepW(rt,dt){ if(flyOK){veilStep(rt);hod.tick(dt);}
   }else if(mode==='walk'&&flyOK&&son.hold()){ son.move(rt);
   }else if(mode==='walk'&&tour.on){ tour.step(rt);
   }else if(mode==='walk'){
-    const ox=pos.x,oz=pos.z,glide=navStep(rt);
+    const ox=pos.x,oz=pos.z,glide=RT.on?RT.mv(rt):navStep(rt);
     if(flyOK&&scn.f>1){if(scn.f===3&&(keys.has('f')||keys.has('b')||keys.has('l')||keys.has('r')||guide.fwd||Math.hypot(stick.x,stick.y)>.4))scn.up();}if(flyOK&&scn.lock){guide.fwd=0;guide.go=null;keys.clear();stick.x=stick.y=0;vel.set(0,0,0);}const f=(keys.has('f')||guide.fwd?1:0)-(keys.has('b')?1:0)-stick.y, s=(keys.has('r')?1:0)-(keys.has('l')?1:0)+stick.x;
     eul.setFromQuaternion(camera.quaternion);const sy=Math.sin(eul.y),cy=Math.cos(eul.y);
     let wx=-sy*f+cy*s,wz=-cy*f-sy*s;const l=Math.hypot(wx,wz);if(l>1){wx/=l;wz/=l;}
@@ -1576,7 +1580,7 @@ function stepW(rt,dt){ if(flyOK){veilStep(rt);hod.tick(dt);}
     const mv=Math.hypot(pos.x-ox,pos.z-oz)/Math.max(rt,1e-3);
     bobT+=mv*rt*4.3;bobA+=(clamp(mv/2.35,0,1.3)-bobA)*(1-Math.exp(-rt*7));                  // шаги
     if(zoom<.999&&!(flyOK&&kino.k>.02&&kino.sip)&&!(panOK&&pan.hz)){zoom+=(1-zoom)*(1-Math.exp(-rt*(mv>.25?1.5:.22)));if(zoom>.998)zoom=1;applyLens();}
-    const b=bobA*.026,side=Math.cos(bobT*.5)*bobA*.016,breath=Math.sin(G.uTime.value*1.3)*.004;
+    const bb=RT.on?RT.bb:1,b=bobA*.026*bb,side=Math.cos(bobT*.5)*bobA*.016*bb,breath=Math.sin(G.uTime.value*1.3)*.004;
     scn.dy*=Math.exp(-rt*1.1);camera.position.set(pos.x+cy*side,pos.y+scn.dy+scn.h+Math.sin(bobT)*b+breath,pos.z-sy*side);
   }else if(mode==='out'){
     if(home.on)home.step(rt);
@@ -1596,7 +1600,7 @@ function stepW(rt,dt){ if(flyOK){veilStep(rt);hod.tick(dt);}
     if(walkK){const a=Math.atan2(camera.position.x-f.x,camera.position.z-f.y);let q=a-f.z;q=Math.atan2(Math.sin(q),Math.cos(q));goal=f.z+(q>.45?q-.45:q<-.45?q+.45:0);}
     else goal=Math.round(f.z/(2*Math.PI))*2*Math.PI;
     f.z+=(goal-f.z)*(1-Math.exp(-dt*(walkK?1.6:3))); }
-  if(flyOK){scn.tick(rt,dt);kino.tick(rt);son.tick(rt);}
+  if(flyOK){scn.tick(rt,dt);kino.tick(rt);son.tick(rt);RT.tick(rt);RT.tipOff(rt);}
   if(panOK)pan.tick(rt);
   inRoom();if(flyOK)skyG.position.set(camera.position.x,camera.position.y-EYE,camera.position.z);
 }
@@ -2048,14 +2052,14 @@ const snd={ctx:null,ok:false,mute:false,v:{voice:1,music:.75,amb:.8},L:{},B:{},K
   S.start=()=>{ if(S.ctx){if(S.ctx.state!=='running')S.ctx.resume();return;}
     const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const c=S.ctx=new AC();c.resume&&c.resume();
     const cmp=c.createDynamicsCompressor();cmp.threshold.value=-10;cmp.ratio.value=4;cmp.connect(c.destination);const g=(v,to)=>{const n=c.createGain();n.gain.value=v;n.connect(to);return n;};
-    S.master=g(S.mute?0:1,cmp);S.mut=g(0,S.master);S.voice=g(S.v.voice,S.mut);S.music=g(S.v.music,S.master);S.duck=g(1,S.mut);   /* пока звучит только пианино: чтобы вернуть остальное, поставить S.mut=g(1,…) */S.amb=g(S.v.amb,S.duck);
+    S.master=g(S.mute?0:1,cmp);S.mut=g(0,S.master);S.voice=g(S.v.voice,S.master);S.music=g(S.v.music,S.master);S.duck=g(1,S.mut);   /* пока звучит только пианино: чтобы вернуть остальное, поставить S.mut=g(1,…) */S.amb=g(S.v.amb,S.duck);
     // небольшая комната: короткое эхо
     const n=Math.floor(c.sampleRate*1.3),ir=c.createBuffer(2,n,c.sampleRate);for(let k=0;k<2;k++){const d=ir.getChannelData(k);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3.4)*(i<500?i/500:1);}
     S.rev=c.createConvolver();S.rev.buffer=ir;
     // пианино слышно по-разному: рядом, с лестницы, глухо с улицы
     S.pLP=c.createBiquadFilter();S.pLP.type='lowpass';S.pLP.frequency.value=500;S.pG=c.createGain();S.pG.gain.value=0;S.pPan=c.createStereoPanner?c.createStereoPanner():c.createGain();S.pIn=c.createGain();
     const wet=c.createGain();wet.gain.value=.5;S.wet=wet;S.pIn.connect(S.pLP);S.pIn.connect(S.rev);S.rev.connect(wet);wet.connect(S.pLP);S.pLP.connect(S.pG);S.pG.connect(S.pPan);S.pPan.connect(S.music);
-    (async()=>{ for(const k in FXD)S.B[k]=await dec(FXD[k].d);for(const v of VOD)S.V.push(await dec(v.d));for(const k in PND.k)S.K[k]=await dec(PND.k[k]);
+    (async()=>{ for(const k in FXD)S.B[k]=await dec(FXD[k].d);for(const v of VOD)S.V.push(await dec(v.d));for(const k in PND.k)S.K[k]=await dec(PND.k[k]);GOL.load().then(async J=>{for(const k in J)if(GOL.L[k]&&J[k].d)GOL.B[k]=await dec(J[k].d);}).catch(e=>console.warn('голоса',e));
       for(const[k,b,r]of[['wind','wind',1],['night','night',1],['hall','hall',1],['salon','hall',.93],['fire','fire',1],['tick','tick',1]]){const s=c.createBufferSource(),q=c.createGain(),p=c.createStereoPanner?c.createStereoPanner():c.createGain();q.gain.value=0;s.buffer=S.B[b];s.loop=true;s.loopStart=FXD[b].l[0];s.loopEnd=FXD[b].l[1];s.playbackRate.value=r;s.connect(q);q.connect(p);p.connect(S.amb);s.start(0,FXD[b].l[0]+Math.random()*3);S.L[k]={g:q,p};}
       S.ok=true;S.pn={i:0,t:c.currentTime+1.2,b:0}; })().catch(e=>console.warn('звук',e)); };
   const pan=(x,z)=>{const dx=x-camera.position.x,dz=z-camera.position.z,l=Math.hypot(dx,dz)||1;eul2.setFromQuaternion(camera.quaternion);return clamp((dx*Math.cos(eul2.y)-dz*Math.sin(eul2.y))/l,-1,1)*Math.min(1,l/1.5)*.7;};
@@ -2089,26 +2093,41 @@ const snd={ctx:null,ok:false,mute:false,v:{voice:1,music:.75,amb:.8},L:{},B:{},K
   S.set=(k,v)=>{S.v[k]=v;if(S.ctx)S[k].gain.setTargetAtTime(v,S.ctx.currentTime,.05);};S.toggle=()=>{S.mute=!S.mute;if(S.ctx)S.master.gain.setTargetAtTime(S.mute?0:1,S.ctx.currentTime,.05);gEl('sndBtn').classList.toggle('off',S.mute);};
 }
 // ── реплики хозяйки: что сказано, больше не повторяется подряд
-const talk={on:null,q:[],t:0,gap:0,visit:0,in:false,said:0,left:false,pool:[2,3,4,5,6],end:false};
+const talk={on:null,q:[],t:0,gap:0,visit:0,in:false,said:0,left:false,pool:[2,4,3,5],end:false};
 const sayBox=gEl('say'),sayWho=gEl('sayWho'),sayTxt=gEl('sayTxt');
-function say(i,who='Господиня'){ const v=typeof i==='number'?VOD[i]:null,txt=v?v.t:i;talk.on={i,t:0,d:v?v.s+.5:2.6,v};sayWho.textContent=who;sayTxt.textContent=txt;sayBox.classList.add('show');
-  if(v&&snd.ok){const c=snd.ctx,s=c.createBufferSource(),g=c.createGain(),p=c.createStereoPanner?c.createStereoPanner():c.createGain();s.buffer=snd.V[i];g.gain.value=1;s.connect(g);g.connect(p);p.connect(snd.voice);const r=c.createGain();r.gain.value=.06;g.connect(r);r.connect(snd.rev2||(snd.rev2=(()=>{const q=c.createConvolver();q.buffer=snd.rev.buffer;q.connect(snd.voice);return q;})()));s.start();talk.on.g=g;talk.on.src=s;talk.on.p=p;} }
+/* ── РЕПЛИКИ ГОСТЕЙ ── кто говорит: номер гостя; d — с какого расстояния слышно */
+const GOL={L:{"nu":{"t":"Вінсенте! Сідай до нас.","w":"Гість у капелюсі","s":2.52,"e":[7,12,28,54,42,44,11,13,44,38,34,23,6,22,23,13,8,4,4,2,0,0,0,0,0,0,0,0,0,0,0,0,2,10,17,28,21,18,81,47,47,12,57,38,44,34,22,4,2,0,0]},"ohaj":{"t":"Який ти охайний… аж страшно.","w":"Чоловік у кашкеті","s":3.41,"e":[2,5,3,1,0,0,0,0,2,23,24,4,0,12,42,33,9,0,4,36,36,27,16,11,51,18,46,30,18,11,13,9,7,4,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,16,24,29,28,34,16,7,22,18,14,16,14,2,13,2,0]},"serj":{"t":"Ти чого такий серйозний? Хтось украв твій шедевр?","w":"Гість за столиком","s":3.58,"e":[0,4,6,5,12,7,16,20,25,48,2,49,47,18,18,39,52,50,36,23,15,17,7,7,12,5,7,5,4,2,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,10,5,45,18,14,42,4,44,52,37,16,6,50,29,34,14,43,32,42,33,28,22,10,5,1,0,0]},"tut":{"t":"Не бійся. Я нікому не скажу, що ти тут.","w":"Гість за столиком","s":3.31,"e":[2,13,9,4,0,13,12,11,9,4,24,34,21,8,10,3,0,0,0,0,0,0,0,0,0,2,0,4,10,23,20,7,7,4,0,40,20,23,4,12,6,9,7,56,17,14,9,9,10,14,9,15,14,3,22,4,0,0,30,10,7,5,12,3,0,0,0]},"namal":{"t":"Слухай, а мене намалюєш? За пляшку абсенту.","w":"Гість у капелюсі","s":5.32,"e":[30,9,3,13,23,2,4,11,12,11,49,50,15,3,45,44,30,14,1,5,6,6,5,4,3,2,0,0,12,48,51,55,48,41,39,33,22,14,2,3,21,22,44,43,30,27,30,25,22,20,16,13,10,9,23,24,17,34,37,24,46,43,28,7,5,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,40,18,64,44,9,57,70,37,12,4,42,49,14,8,28,33,12,8,12,18,4,0,0,0]},"brat":{"t":"Досі живеш братовим коштом? А на роботу не пробував?","w":"Сивий гість","s":5.45,"e":[7,13,7,33,51,59,56,24,11,6,37,25,20,31,42,30,45,64,56,60,50,27,11,12,11,6,4,3,2,2,1,4,8,8,8,31,44,45,37,6,4,58,30,51,44,44,9,4,32,48,28,20,10,5,2,18,9,7,4,4,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,9,42,52,34,33,36,29,24,17,13,26,24,16,2,16,21,24,27,13,8,28,42,17,15,25,11,15,15,4,0]},"godi":{"t":"Може, годі вже гратися в художника? Займись чимось серйозним.","w":"Шепіт за спиною","s":3.94,"e":[2,6,12,18,18,13,12,16,44,57,7,25,24,25,32,15,11,12,27,45,10,13,7,25,26,9,8,10,18,6,33,15,15,13,7,2,2,0,10,4,4,1,0,0,0,0,0,0,0,0,0,0,7,12,50,8,10,14,16,5,16,14,6,6,11,8,11,6,28,3,3,5,7,8,10,7,0,2,0]},"trid":{"t":"О, художник! Тридцять франків. За всі картини, до однієї. Більше ніхто не дасть.","w":"Чоловік у дверях","s":7.88,"e":[2,24,23,22,23,22,18,17,6,5,7,19,7,6,6,46,50,49,47,21,15,28,34,26,25,10,1,8,4,5,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,34,61,35,2,9,26,29,3,2,18,28,22,15,10,6,4,4,4,2,1,0,0,0,0,0,0,0,0,0,0,14,15,48,26,8,14,18,59,15,15,43,19,0,13,14,9,6,3,0,0,0,0,0,2,8,7,80,99,86,79,23,33,60,56,39,32,18,12,8,5,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,17,23,10,12,10,30,31,12,5,11,15,13,8,4,6,6,4,5,2,2,0]},"jdy":{"t":"Ну йди, йди. Малюй свої зірки.","w":"Чоловік у дверях","s":2.34,"e":[0,27,42,30,11,10,2,21,14,6,6,3,13,27,12,3,0,0,0,0,0,0,0,0,0,0,0,0,2,36,66,76,36,16,19,6,20,18,10,10,23,16,2,10,6,3,0]},"znaju":{"t":"Я знаю: у тебе хотіли купити всі картини. Усі до однієї. А ти не продав.","w":"Жінка в зеленому","s":7.24,"e":[1,16,47,45,21,8,16,34,27,22,16,10,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,2,55,3,34,57,20,39,19,8,16,3,7,22,23,24,5,30,3,0,10,16,9,7,7,2,9,18,11,14,13,0,19,27,3,0,0,18,15,10,6,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,3,44,41,9,6,7,2,28,29,16,49,43,43,34,3,26,29,16,8,2,11,10,2,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,6,25,47,2,7,16,22,14,0,4,16,13,20,20,8,0,0,0]},"vyzn":{"t":"Тобі не потрібні гроші. Тобі потрібне визнання.","w":"Жінка в зеленому","s":3.73,"e":[4,15,78,20,38,57,40,30,7,5,2,9,15,23,1,23,26,11,9,19,9,3,7,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,11,27,28,11,14,41,18,4,24,18,8,13,27,11,4,20,27,11,18,15,19,13,22,16,15,10,13,5,2,0]},"s_hoz":{"t":"Одну з твоїх картин куплять. За сто дев’яносто мільйонів.","w":"Господиня","s":5.14,"e":[33,64,38,48,54,58,63,39,10,1,4,25,30,28,26,4,0,10,20,8,4,0,6,17,29,34,25,15,0,0,0,3,10,43,17,1,10,10,7,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,21,42,55,19,9,15,6,2,0,0,40,35,24,20,9,8,25,50,12,21,37,40,30,33,23,22,22,17,6,7,0,19,26,36,28,28,27,28,23,27,20,18,16,10,7,5,0]},"s_zhin":{"t":"Тебе визнають, Вінсенте. Тільки після…","w":"Жінка в зеленому","s":3.55,"e":[0,4,30,8,24,22,13,35,97,61,14,26,24,16,18,11,4,4,28,60,24,5,6,12,10,4,6,10,7,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,14,6,1,3,14,0,2,11,6,4,3,6,11,4,2,0,0]},"s_dver":{"t":"Твої картини безцінні. Вони належать вічності. Як і ти сам.","w":"Чоловік у дверях","s":5.94,"e":[0,8,17,25,26,34,44,20,12,28,24,15,1,0,28,55,61,68,33,16,9,8,23,14,16,8,3,4,23,26,22,16,15,14,6,4,5,4,2,0,0,0,0,0,0,0,0,0,0,0,0,0,22,34,50,66,49,50,43,42,46,42,27,30,31,5,6,22,49,22,29,30,11,10,9,14,2,9,6,6,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,15,28,24,5,7,16,3,9,12,9,19,16,11,12,6,2,1,0]},"s_porig":{"t":"Сюди їхатимуть. Просто постояти там, де ти зараз стоїш.","w":"Гість за столиком","s":4.8,"e":[0,10,26,17,17,9,38,34,15,44,30,8,13,19,5,12,11,13,9,3,6,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,38,39,40,6,18,5,0,15,19,29,32,7,20,44,46,64,53,6,12,42,22,5,2,0,0,0,0,0,2,24,43,42,46,24,28,2,0,26,35,30,30,37,18,19,14,31,3,12,25,9,7,4,10,14,9,2,0,0]},"s_krad":{"t":"Твої картини крастимуть із музеїв. І всі знайдуть.","w":"Гість за столиком","s":5.1,"e":[6,21,66,77,62,34,9,24,37,32,2,9,52,69,61,60,52,38,30,6,0,0,0,0,0,18,28,41,46,34,14,2,28,26,27,22,5,32,28,25,39,33,33,16,17,22,14,7,5,4,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,27,26,20,20,14,12,15,17,15,12,4,4,8,9,25,23,18,10,30,28,22,24,19,10,18,6,3,1,0,0]},"s_cher":{"t":"Твої старі стоптані черевики висітимуть у найкращому музеї.","w":"Чоловік у кашкеті","s":5.53,"e":[7,14,15,34,34,25,13,12,32,49,49,25,22,34,20,1,22,26,22,19,29,29,41,24,22,28,13,6,61,54,14,6,6,36,37,38,21,13,31,11,19,12,22,8,6,28,33,8,5,5,9,5,3,1,0,0,0,0,0,0,0,0,0,0,0,9,7,33,27,23,32,21,76,13,32,45,46,35,13,6,1,12,19,18,18,19,5,0,20,12,18,16,20,16,16,14,13,50,61,66,48,41,39,22,14,11,7,4,2,1,0]},"s_brat":{"t":"Твій брат мав рацію. Твої листи до нього читатимуть крізь сльози.","w":"Сивий гість","s":6.7,"e":[0,17,23,68,78,62,63,20,19,32,40,37,29,20,3,0,0,2,13,6,5,3,2,10,25,32,25,25,17,10,14,22,17,14,7,2,18,15,10,10,8,5,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6,11,34,36,28,35,59,49,45,40,20,26,12,18,69,51,26,55,36,40,42,44,37,27,27,28,17,1,0,0,0,3,6,1,0,0,0,0,0,0,10,23,26,2,26,52,27,6,27,17,16,10,8,2,20,25,22,16,23,17,11,25,36,23,13,6,8,9,6,2,1,0]},"s_kap":{"t":"Ти мене все-таки намалював. Я сидітиму тут завжди…","w":"Гість у капелюсі","s":4.61,"e":[38,70,46,48,54,38,38,46,40,41,30,8,11,10,30,34,1,32,14,9,37,34,45,35,41,35,24,34,21,17,25,21,17,4,3,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10,41,40,35,30,23,12,11,17,42,10,32,31,2,31,26,33,30,3,4,14,19,4,5,8,17,33,18,19,25,0,22,19,18,4,0,0,0]},"s_dar":{"t":"Вінсенте. Це твоя місія. Твій дар.","w":"Шепіт за спиною","s":4.68,"e":[1,8,10,9,7,13,28,22,17,7,4,2,12,8,9,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,33,19,11,2,6,6,20,10,5,10,13,9,5,6,9,6,11,20,23,6,6,4,5,6,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7,10,8,11,6,3,2,0,15,32,61,68,70,25,11,3,0,0]},"s_neb":{"t":"Твоє життя — це воля Творця. Твій шлях до нього.","w":"","s":6.49,"e":[14,31,51,46,35,26,46,46,36,39,27,24,2,0,2,7,32,40,49,45,8,0,0,0,0,0,0,0,0,0,0,0,0,0,1,25,40,61,44,25,21,32,42,53,44,43,31,3,0,6,19,26,16,5,0,13,17,11,31,22,21,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6,49,24,40,44,39,36,25,99,52,23,22,22,32,31,28,18,9,6,4,2,0,0,0,0,0,0,0,0,0,8,32,37,34,29,22,19,20,14,12,15,7,0,0,0]}},B:{},S:{nu:9,ohaj:2,serj:3,tut:4,namal:9,brat:8,godi:-1,trid:0,jdy:0,znaju:40,vyzn:40,s_hoz:41,s_zhin:40,s_dver:0,s_porig:4,s_krad:3,s_cher:2,s_brat:8,s_kap:9,s_dar:-1,s_neb:-2},said:{},c:0,w:0,p:null,
+  load:()=>GOL.p||(GOL.p=fetch('golosa.json?v=704ebe').then(r=>r.ok?r.json():{}).catch(()=>({}))),
+  at:k=>{const i=GOL.S[k];if(i===40)return{x:dama.look[0],z:dama.look[2],r:9};if(i===41)return{x:host.x,z:host.z,r:9};if(i===-2)return{x:pos.x,z:pos.z,r:99};if(i<0){const a=new THREE.Euler().setFromQuaternion(camera.quaternion,'YXZ').y;return{x:pos.x+Math.sin(a-.5)*1.1,z:pos.z+Math.cos(a-.5)*1.1,r:9};}const f=folk.find(f=>f.i===i);return{x:i===0?f.mesh.position.x:f.x,z:i===0?f.mesh.position.z:f.z,r:k==='nu'?12:k[1]==='_'||i===0||k==='namal'||k==='brat'?8:3.4};},
+  // громкость голоса прямо сейчас: по ней ходят губы
+  amp:()=>{const q=talk.on;if(!q||!q.g9||!snd.ok&&!q.t)return 0;const e=q.v.e,i=(q.g?snd.ctx.currentTime-q.t0:q.t)/.05;return i<0||i>=e.length?0:Math.min(1,(e[Math.floor(i)]||0)/46);}};
+function say(i,who){ const g9=typeof i==='string'&&GOL.L[i],v=g9||(typeof i==='number'?VOD[i]:null),txt=v?v.t:i,bf=g9?GOL.B[i]:v&&snd.V[i];who=who||(g9?g9.w:'Господиня');talk.on={i,t:0,d:v?v.s+.5:2.6,v,g9,at:g9?GOL.at(i):null};sayWho.textContent=who;sayTxt.textContent=txt;sayBox.classList.add('show');
+  if(bf&&snd.ok&&snd.ctx){const c=snd.ctx,s=c.createBufferSource(),g=c.createGain(),p=c.createStereoPanner?c.createStereoPanner():c.createGain();s.buffer=bf;g.gain.value=g9?0:1;talk.on.t0=c.currentTime;s.connect(g);g.connect(p);p.connect(snd.voice);const r=c.createGain();r.gain.value=i==='s_neb'?.55:g9&&i[1]==='_'?.20:.06;g.connect(r);r.connect(snd.rev2||(snd.rev2=(()=>{const q=c.createConvolver();q.buffer=snd.rev.buffer;q.connect(snd.voice);return q;})()));s.start();talk.on.g=g;talk.on.src=s;talk.on.p=p;} }
 function hush(){const o=talk.on;if(o&&o.g&&snd.ctx){o.g.gain.setTargetAtTime(0,snd.ctx.currentTime,.05);try{o.src.stop(snd.ctx.currentTime+.3);}catch(_){}}talk.on=null;talk.q=[];talk.gap=0;sayBox.classList.remove('show');}
 function talkStep(dt){ const T=talk,inH=(mode==='walk'||mode==='in'&&tr.t>31.2)&&zone==='g'&&pos.x<-2.75&&pos.z<-8.1&&pos.z>-20.7,d=Math.hypot(pos.x-host.x,pos.z-host.z);
-  if(T.on){T.on.t+=dt;if(T.on.g&&snd.ctx){const n=snd.ctx.currentTime;T.on.g.gain.setTargetAtTime(clamp(1.25/(1+Math.pow(d/6.5,2)),.12,1.1),n,.08);if(T.on.p.pan)T.on.p.pan.setTargetAtTime(snd.pan(host.x,host.z)*.6,n,.1);}if(T.on.t>T.on.d||mode!=='walk'&&mode!=='in'){T.on=null;T.gap=0;sayBox.classList.remove('show');}}
+  if(T.on){T.on.t+=dt;if(T.on.g&&snd.ctx){const n=snd.ctx.currentTime,H=T.on.at||host,hd=Math.hypot(pos.x-H.x,pos.z-H.z);T.on.g.gain.setTargetAtTime(clamp(1.25/(1+Math.pow(hd/(H.r||6.5),2)),.12,1.1)*(T.on.g9?1.3:.7),n,T.on.at?.015:.08);if(T.on.p.pan)T.on.p.pan.setTargetAtTime(snd.pan(H.x,H.z)*(T.on.at?.95:.6),n,.1);}if(T.on.t>T.on.d||mode!=='walk'&&mode!=='in'){T.on=null;T.gap=0;sayBox.classList.remove('show');}}
   else T.gap+=dt;
-  if(inH&&!T.in){T.in=true;T.t=0;if(!T.fromUp){T.visit++;T.q=[T.visit===1?0:T.visit===2?7:1];T.wait=.9;}else{T.q=[];T.wait=3;}T.fromUp=false;}
+  if(RT.on)return;
+  if(inH&&!T.in){T.in=true;T.t=0;if(!T.fromUp){T.visit++;T.q=[T.visit===1?0:1];T.wait=.9;}else{T.q=[];T.wait=3;}T.fromUp=false;}
   if(!inH&&T.in){T.in=false;T.q=[];if(zone==='s')T.fromUp=true;
-    if(zone==='g'&&T.said>=3&&!T.end&&!T.on){T.end=true;T.q=['Це не Вінсент.',10];T.wait=.5;T.free=true;}}
-  if(flyOK&&(kino.s||son.on)){T.gap=0;return;}
+    }
+  if(flyOK&&(RT.on||kino.s||son.on||scn.f>0)){T.gap=0;return;}
   if(T.on||!(inH||T.free))return;T.wait=(T.wait||0)-dt;
   if(T.q.length){if(T.wait<=0&&T.gap>.5){const n=T.q.shift();if(typeof n==='string')say(n,'Голос із кутка');else{say(n);T.said++;}T.wait=.35;if(!T.q.length)T.free=false;}return;}
   if(inH&&d<5.2&&T.pool.length&&T.gap>(T.said<2?3.2:7.5))T.q=[T.pool.shift()]; }
+// шёпот за спиной: сосед говорит, когда ты уже прошёл мимо него; не чаще чем раз в семь секунд, каждая фраза один раз
+GOL.step=(dt,S,q)=>{ if(RT.on)return;const G9=GOL;if(talk.on||q.length||S.lock||S.f||S.g>0&&S.g<7||zone!=='g'||S.s<8){G9.c=Math.max(G9.c,1.2);G9.w=.2;return;}G9.c-=dt;G9.w-=dt;
+  // переступил порог — вдогонку, раньше хозяйки
+  if(S.g>=7&&!G9.said.tut&&G9.w<=0&&pos.x<-2.55&&pos.x>-4.4&&Math.abs(pos.z+11.6)<1.5){G9.said.tut=1;G9.c=7;S.sp=4;say('tut');return;}
+  if(G9.c>0)return;
+  const f=(k,i,r,ok)=>{if(!ok||G9.said[k])return;const o=folk.find(f=>f.i===i),d=Math.hypot(pos.x-o.x,pos.z-o.z),b=G9['m'+k]??9;if(d<r)G9['m'+k]=Math.min(b,d);if(d<r&&d>b+.12){G9.said[k]=1;G9.c=7;S.sp=i;say(k);}};
+  f('ohaj',2,2.6,pos.x>-2.4);f('serj',3,2.4,pos.x>-2.4&&(G9.said.tut||S.g===0));
+};
 const h9=new THREE.Vector2();
 live9=dt=>{ const t=G.uTime.value,walk=mode==='walk',e=1-Math.exp(-dt*1.8),turn=(o,ry,yaw,lim,eye,ph,u,far)=>{const dx=camera.position.x-o.x,dz=camera.position.z-o.z,ds=Math.hypot(dx,dz);let q=Math.atan2(dx,dz)-ry;q=Math.atan2(Math.sin(q),Math.cos(q));const on=walk&&ds<far&&Math.abs(q)<1.75;
       const gx=on?clamp(clamp(q,-1.25,1.25)-yaw,-lim,lim):Math.sin(t*.21+ph)*Math.min(.12,lim*.4)+Math.sin(t*.47+ph*2.)*.04,gy=on?clamp(-(camera.position.y-eye)/Math.max(ds,.7),-.28,.2):Math.sin(t*.29+ph)*.035;u.uHead.value.x+=(gx-u.uHead.value.x)*e;u.uHead.value.y+=(gy-u.uHead.value.y)*e;};
   for(const f of folk2){ if(!f.mesh.visible||f.up!==(zone!=='g'))continue;if(f.lim>0)turn(f,f.ry,f.yaw,f.lim,f.D.y+f.eye,f.i*2.3,f.u,f.lim>.5?4.2:2.4);if(f.i===38){f.u.uBlink.value=1;continue;}f.blink-=dt;if(f.blink<-.16)f.blink=2+Math.random()*4;f.u.uBlink.value=f.blink<0?Math.sin(Math.min(1,-f.blink/.16)*Math.PI):0; }
-  if(hallG.visible){ turn(host,host.ry,0,.95,1.58,4.1,host.u,9);const o=talk.on;let k=0;if(o&&o.v){const q=parseInt(o.v.e[Math.floor(o.t/.05)]||'0',16)/15;k=q;}host.say+=(k-host.say)*(1-Math.exp(-dt*14));host.mesh.rotation.y=host.ry+.03*Math.sin(t*.7);host.u.uHead.value.y+=host.say*.012*Math.sin(t*9.);
+  if(hallG.visible){ turn(host,host.ry,0,.95,1.58,4.1,host.u,9);const o=talk.on;let k=0;if(o&&o.v){k=o.g9?(o.i==='s_hoz'?GOL.amp():0):parseInt(o.v.e[Math.floor(o.t/.05)]||'0',16)/15;}host.say+=(k-host.say)*(1-Math.exp(-dt*14));host.mesh.rotation.y=host.ry+.03*Math.sin(t*.7);host.u.uHead.value.y+=host.say*.012*Math.sin(t*9.);
     host.blink-=dt;if(host.blink<-.16)host.blink=2+Math.random()*4;host.u.uBlink.value=host.blink<0?Math.sin(Math.min(1,-host.blink/.16)*Math.PI):0; }
   absn.step(dt);talkStep(dt);snd.tick(dt); };
 { const P=gEl('sndPan');gEl('sndBtn').addEventListener('click',e=>{e.stopPropagation();P.classList.toggle('show');snd.start();});gEl('sndOff').addEventListener('click',()=>{snd.toggle();gEl('sndOff').textContent=snd.mute?'Включить звук':'Выключить звук';});
@@ -2162,11 +2181,11 @@ const kino={s:0,t:0,k:0,have:0,look:0,zoom:1,pit:0};      // s: 0 — нет, 1 
   const dr=new THREE.Mesh(new THREE.SphereGeometry(.0028,8,6),new THREE.MeshBasicMaterial({color:0xe8f0e2}));g.add(lq,gl2,sp,su,dr);sp.visible=su.visible=dr.visible=false;
   const btn2=gEl('act'),label=()=>absn.s===0?'Попросить абсент':absn.s===2?'Выпить':'';
   absn.empty=()=>{absn.s=0;absn.sd=0;uL.uF.value=uL.uM.value=0;};absn.fill=()=>{uL.uF.value=uL.uM.value=1;absn.s=2;absn.t=0;sp.visible=su.visible=dr.visible=false;};
-  const press=()=>{ if(absn.s===0&&absn.near){absn.s=1;absn.t=0;if(flyOK&&kino.start())return;snd.play('pour',.35,{pan:snd.pan(-5.68,-16.62)});}
+  const press=()=>{ if(RT.on&&!RT.ok)return;if(absn.s===0&&absn.near){absn.s=1;absn.t=0;if(flyOK&&kino.start())return;snd.play('pour',.35,{pan:snd.pan(-5.68,-16.62)});}
     else if(absn.s===2&&absn.near){absn.s=3;absn.t=0;absn.n++;absn.goal=1;absn.hold=1e9;kino.drink();} };
   btn2.addEventListener('click',e=>{e.stopPropagation();press();});btn2.addEventListener('pointerdown',e=>e.stopPropagation());addEventListener('keydown',e=>{if(e.code==='KeyE'&&mode==='walk'&&!e.repeat)press();});absn.press=press;
   absn.step=dt=>{ const a=absn,w=mode==='walk';a.t+=dt;a.near=w&&zone==='g'&&pos.x<-3&&Math.hypot(pos.x+5.0,pos.z+16.6)<2.5&&Math.abs(pos.x+5.68)<2.6;
-    const T=label(),show=a.near&&!!T&&!(a.s===0&&(talk.said<1||a.goal>0));if(show!==a.sh||T!==a.lb){a.sh=show;a.lb=T;btn2.textContent=(guide.on?'':'E · ')+T;btn2.classList.toggle('show',show);}
+    const T=label(),show=a.near&&!!T&&!(a.s===0&&(talk.said<1||a.goal>0))&&!(RT.on&&a.s===0);if(show!==a.sh||T!==a.lb){a.sh=show;a.lb=T;btn2.textContent=(guide.on?'':'E · ')+T;btn2.classList.toggle('show',show);}
     if(a.s===1&&flyOK&&kino.s){uL.uF.value=.42;uL.uM.value=0;}
     else if(a.s===1){const k=clamp(a.t/5.2,0,1);sp.visible=su.visible=true;su.scale.setScalar(Math.max(.05,1-k*.95));uL.uF.value=.42+.58*k;uL.uM.value=smooth(clamp((a.t-.9)/4.3,0,1));const d=(a.t*2.6)%1;dr.visible=k<.97;dr.position.set(0,.150-d*(.15-.064-.071*uL.uF.value),0);if(a.t>5.6){a.s=2;sp.visible=su.visible=dr.visible=false;}}
     else if(a.s===0){uL.uF.value=0;uL.uM.value=0;}else if(a.s===3){uL.uF.value=Math.max(0,1-a.t*1.4);if(a.goal===0&&a.k<.02){a.s=0;a.sd=0;}}
@@ -2512,11 +2531,11 @@ dama.make=async(J,q)=>{ const m=J.dm;if(!m||dama.g)return;const{un,u16,i8,pic,re
   const geo=async g=>{const p=await u16(g.p,g.n,3),n=await i8(g.nr,g.n,3),u=await u16(g.uv,g.n,2),T=await u16(g.T,g.nt,1),P=new Float32Array(g.n*3),U=new Float32Array(g.n*2),o=new THREE.BufferGeometry();for(let i=0;i<g.n;i++){for(let c=0;c<3;c++)P[i*3+c]=g.lo[c]+p[i*3+c]*g.s;U[i*2]=u[i*2]*g.us;U[i*2+1]=u[i*2+1]*g.us;}o.setAttribute('position',new THREE.BufferAttribute(P,3));o.setAttribute('normal',new THREE.BufferAttribute(n,3,true));o.setAttribute('uv',new THREE.BufferAttribute(U,2));o.setIndex(new THREE.BufferAttribute(T,1));return o;};
   const g=await geo(m),l=await geo(m.l),a=await un(m.a),A=new Uint8Array(m.n*4);for(let c=0;c<4;c++)for(let i=0;i<m.n;i++)A[i*4+c]=a[c*m.n+i];g.setAttribute('aP',new THREE.BufferAttribute(A,4,true));g.setAttribute('aD',new THREE.BufferAttribute(await i8(m.d,m.n,3),3,true));
   const at=await pic(m.at,TOUCH),lc=await pic(m.lc),sh=await pic(m.sh);lc.wrapS=THREE.RepeatWrapping;lc.needsUpdate=true;
-  const v3=(b,k)=>[0,1,2,3].map(i=>new THREE.Vector3(b[i*3],b[i*3+1],b[i*3+2])),u=dama.u={...G,...host.mesh.material.uniforms,uAt:{value:at},uLc:{value:lc},uSh:{value:sh},uBlink:{value:0},uBr:{value:0},uTp:{value:new THREE.Vector4()},uPv:{value:v3(m.pv)},uAx:{value:v3(m.ax)},uKd:{value:0},uHd:{value:new THREE.Vector2()}};
-  const vs=SONV+/*glsl*/`attribute vec4 aP;attribute vec3 aD;uniform int uKd;uniform float uBlink,uBr;uniform vec4 uTp;uniform vec3 uPv[4],uAx[4];uniform vec2 uHd;varying vec3 vP,vN,vW;varying vec2 vU;varying float vE;flat varying float vM;
+  const v3=(b,k)=>[0,1,2,3].map(i=>new THREE.Vector3(b[i*3],b[i*3+1],b[i*3+2])),u=dama.u={...G,...host.mesh.material.uniforms,uAt:{value:at},uLc:{value:lc},uSh:{value:sh},uBlink:{value:0},uBr:{value:0},uTp:{value:new THREE.Vector4()},uPv:{value:v3(m.pv)},uAx:{value:v3(m.ax)},uKd:{value:0},uHd:{value:new THREE.Vector2()},uMo:{value:0}};
+  const vs=SONV+/*glsl*/`attribute vec4 aP;attribute vec3 aD;uniform int uKd;uniform float uBlink,uBr;uniform vec4 uTp;uniform vec3 uPv[4],uAx[4];uniform vec2 uHd;uniform float uMo;varying vec3 vP,vN,vW;varying vec2 vU;varying float vE;flat varying float vM;
     vec3 rt(vec3 p,vec3 a,float t){float c=cos(t),s=sin(t);return p*c+cross(a,p)*s+a*dot(a,p)*(1.-c);}
     void main(){vM=uKd==0?floor(aP.x*255.+.5):5.;vE=aP.y;vU=uv;vec3 p=position,n=normal;
-     if(uKd==0){p+=aD*${m.kd.toFixed(5)}*uBlink+(n*.0021+vec3(0.,.0013,0.))*aP.z*uBr*step(3.5,vM);if(vM<3.5&&aP.z>.002){vec3 c=vec3(${m.nk.map(v=>v.toFixed(4)).join(',')});vec3 ax=vec3(0.,1.,0.);p=rt(rt(p-c,vec3(.944,0.,.330),uHd.y*aP.z),ax,uHd.x*aP.z)+c;n=rt(rt(n,vec3(.944,0.,.330),uHd.y*aP.z),ax,uHd.x*aP.z);}float f=floor(aP.w*255.+.5);if(f>.5){int k=int(floor((f-1.)/63.));float t=(k==0?uTp.x:k==1?uTp.y:k==2?uTp.z:uTp.w)*(f-1.-float(k)*63.)/62.;p=rt(p-uPv[k],uAx[k],t)+uPv[k];n=rt(n,uAx[k],t);}}
+     if(uKd==0){if(vM<1.5&&uMo>.001){vec3 q=p-vec3(-0.01027,1.07436,0.44348);float lx=dot(q,vec3(0.84713,-0.39636,0.35393)),ly=dot(q,vec3(0.49079,0.83893,-0.23520))+.04*lx,lz=dot(q,vec3(-0.20369,0.37295,0.90522)),s=(lx-(-0.00089))/0.02597,w=max(1.-s*s,0.)*(1.-smoothstep(-.0026,-.0007,ly))*(1.-.55*(1.-smoothstep(-.030,-.012,ly)))*smoothstep(-.055,-.034,ly)*smoothstep(-.030,-.012,lz);p-=(vec3(0.49079,0.83893,-0.23520)+.35*vec3(-0.20369,0.37295,0.90522))*w*uMo*.0034;}p+=aD*${m.kd.toFixed(5)}*uBlink+(n*.0021+vec3(0.,.0013,0.))*aP.z*uBr*step(3.5,vM);if(vM<3.5&&aP.z>.002){vec3 c=vec3(${m.nk.map(v=>v.toFixed(4)).join(',')});vec3 ax=vec3(0.,1.,0.);p=rt(rt(p-c,vec3(.944,0.,.330),uHd.y*aP.z),ax,uHd.x*aP.z)+c;n=rt(rt(n,vec3(.944,0.,.330),uHd.y*aP.z),ax,uHd.x*aP.z);}float f=floor(aP.w*255.+.5);if(f>.5){int k=int(floor((f-1.)/63.));float t=(k==0?uTp.x:k==1?uTp.y:k==2?uTp.z:uTp.w)*(f-1.-float(k)*63.)/62.;p=rt(p-uPv[k],uAx[k],t)+uPv[k];n=rt(n,uAx[k],t);}}
      vP=p;vec4 w=modelMatrix*vec4(p,1.);w.xyz=roomB(w.xyz);vW=w.xyz;vN=mat3(modelMatrix)*n;gl_Position=projectionMatrix*viewMatrix*w;}`;
   const fs=COMMON+/*glsl*/`uniform int uKd;uniform sampler2D uAt,uLc;uniform float uBlink;uniform vec4 uPL[3];varying vec3 vP,vN,vW;varying vec2 vU;varying float vE;flat varying float vM;
     void main(){vec3 V=normalize(cameraPosition-vW),n=normalize(vN);if(dot(n,V)<0.&&vM>2.5)n=-n;float A=1.,nv=clamp(dot(n,V),0.,1.),gl=0.,pw=20.,m=.55;vec3 al;
@@ -2553,9 +2572,10 @@ dama.make=async(J,q)=>{ const m=J.dm;if(!m||dama.g)return;const{un,u16,i8,pic,re
  }
   hallG.add(G2);dama.g=G2;folk.dm=dama.step;colliders.push({x:-3.66,z:-16.23,r:.36}); };
 // дышит, изредка вздыхает, медленно моргает и от скуки перебирает пальцами по мрамору
-dama.step=dt=>{ gosti.stuk(dt);const D=dama;if(!D.g)return;D.g.visible=!dreamOn();if(!hallG.visible||!D.g.visible)return;const u=D.u;
+dama.step=dt=>{ gosti.stuk(dt);const D=dama;if(!D.g)return;D.g.visible=!dreamOn()||RT.on;if(!hallG.visible||!D.g.visible)return;const u=D.u;
   // подсел — поднимает глаза на гостя; проходишь мимо — чуть провожает взглядом
   {const dx=camera.position.x-D.look[0],dz=camera.position.z-D.look[2],ds=Math.hypot(dx,dz);let a=wrapA(Math.atan2(dx,dz)-D.ry+.335),e=Math.atan2(camera.position.y-D.look[1],ds);const on=mode==='walk'&&pos.x<-2.4&&ds<3.4&&Math.abs(a)<1.25,k=on?1:0,gy=k*clamp(a,-.17,.20),gp=k*clamp(-(e-.15),-.11,.10),v=1-Math.exp(-dt*1.6);D.hy+=(gy-D.hy)*v;D.hp+=(gp-D.hp)*v;u.uHd.value.set(D.hy+.012*Math.sin(D.k*.31),D.hp+.010*Math.sin(D.k*.23+1.));}
+  {const a=flyOK&&talk.on&&scn.sp===40?Math.pow(GOL.amp(),.8):0;u.uMo.value+=(a-u.uMo.value)*(1-Math.exp(-dt*(a>u.uMo.value?26:18)));if(u.uMo.value<.002)u.uMo.value=0;}
   D.k+=dt;D.sg-=dt;if(D.sg<-4.6)D.sg=14+Math.random()*16;const s=D.sg<0?Math.sin(Math.min(1,-D.sg/4.6)*Math.PI):0;u.uBr.value=Math.sin(D.k*1.45)*(1-s)+s*2.6;
   D.bl-=dt;if(D.bl<-.34)D.bl=2.4+Math.random()*4.6;{const t=D.bl<0?-D.bl/.34:0;u.uBlink.value=t>0?(t<.38?smooth(t/.38):t<.5?1:smooth((1-t)/.5)):0;}
   D.tp-=dt;const v=[0,0,0,0];if(D.tp<0){const t=-D.tp,T=D.n||2;for(let r=0;r<T;r++)for(let i=0;i<4;i++){const q=(t-r*.62-(3-i)*.085)/.20;if(q>0&&q<1)v[i]=Math.max(v[i],Math.sin(q*Math.PI)*(.25+.05*i));}if(t>T*.62+.5){D.tp=3.5+Math.random()*6;D.n=1+Math.floor(Math.random()*3);}}u.uTp.value.set(...v); };
@@ -2684,7 +2704,7 @@ gosti.go=async(url='gosti.bin?v=ab1d94')=>{
     // материалы: лист чужой, цвета пиджака, брюк и волос — свои
     const mats=(a,gr,old,mo={value:0})=>gr.map(([,,s])=>{ if(s<0)return old;const w=W[s],m=old.clone(),v=w.f.mesh.material,P=old.uniforms.uPal.value;m.vertexShader=gosti.vs(old.vertexShader);m.fragmentShader=v.fragmentShader;m.uniforms={...old.uniforms,uMo:mo};for(const k of['uAt','uBd','uHr','uEy','uEh','uIa','uDy','uLp'])m.uniforms[k]=v.uniforms[k];
       const c=(q,l)=>{const s=.62,g=(q.x+q.y+q.z)/3;return{value:new THREE.Vector4((q.x*.88+g*.12)*s,(q.y*.88+g*.12)*s,(q.z*.88+g*.12)*s,l)};};m.uniforms.uTj=c(P[0],w.g.lj);m.uniforms.uTt=c(P[1],w.g.lt);if(a.hair)m.uniforms.uHr={value:V(...a.hair)};m.alphaToCoverage=true;return m; });
-    for(const a of J.like){ const f=folk.find(q=>q.i===a.i);if(!f||[a.h,a.b,a.r,a.q>=0?a.q:a.h,...a.c.map(c=>c[1])].some(s=>!W[s]))continue;
+    for(const a of J.like){ const f=folk.find(q=>q.i===a.i);if(!f||a.i===12||a.i===13||[a.h,a.b,a.r,a.q>=0?a.q:a.h,...a.c.map(c=>c[1])].some(s=>!W[s]))continue;
       if(f.sk){ // прохожие: одна сетка на всех, кто идёт этой походкой
         const R=f.sk.R,O=R.g.attributes,B=bild(a,O,R.g.index.array,f.D.parts);B.g.boundingSphere=R.g.boundingSphere;{const p=hod.P.find(p=>p.R===R);if(p)await got(B.g,mats(a,B.gr,p.mesh.material));}for(const p of hod.P)if(p.R===R){p.mesh.material=mats(a,B.gr,p.mesh.material);p.mesh.geometry=B.g;}R.g=B.g; }
       else{ const og=f.mesh.geometry,B=bild(a,og.attributes,og.index.array,f.D.parts);B.g.computeBoundingSphere();f.mo={value:0};const M2=mats(a,B.gr,f.mesh.material,f.mo);await got(B.g,M2);f.mesh.material=M2;f.mesh.geometry=B.g;og.dispose(); }
@@ -2696,7 +2716,7 @@ gosti.go=async(url='gosti.bin?v=ab1d94')=>{
 gosti.ruki=async(H,q)=>{ const{un,u16,i8,pic,rest,got}=q,n=H.n,uv=await u16(H.uv,n,2),T=await u16(H.T,H.nt,1),at=await pic(H.at,TOUCH),PS={},who=new Map(),sh=[];if(renderer.initTexture)renderer.initTexture(at);
   const pose=async k=>{if(!PS[k]){const[a,b]=H.ps[k],X=await u16(a,n,3),N=await i8(b,n,3),p=new Float32Array(n*3);for(let i=0;i<n;i++)for(let c=0;c<3;c++)p[i*3+c]=H.lo[c]+X[i*3+c]*H.s;PS[k]={p,N};}return PS[k];};
   for(const a of H.l)(who.get(a[0])||who.set(a[0],[]).get(a[0])).push(a);
-  for(const[i,L]of who){ const f=folk.find(q=>q.i===i);if(!f||!f.mesh||!gosti.m[i]&&!Array.isArray(f.mesh.material))continue;const m=L.length,uz=[3,7,10].includes(i)?.42:.12,P=new Float32Array(n*m*3),N=new Int8Array(n*m*4),U=new Uint16Array(n*m*2),A=new Uint8Array(n*m*4),D=new Int8Array(n*m*4),I=new Uint16Array(H.nt*m);let tap=false;
+  for(const[i,L]of who){ const f=folk.find(q=>q.i===i);if(!f||i===12||i===13||!f.mesh||!gosti.m[i]&&!Array.isArray(f.mesh.material))continue;const m=L.length,uz=[3,7,10].includes(i)?.42:.12,P=new Float32Array(n*m*3),N=new Int8Array(n*m*4),U=new Uint16Array(n*m*2),A=new Uint8Array(n*m*4),D=new Int8Array(n*m*4),I=new Uint16Array(H.nt*m);let tap=false;
     for(let h=0;h<m;h++){ const[,s,k,d,M,,B]=L[h],a=await pose(k),b=d?await pose(d):null,g=s?-1:1,o=h*n;if(b)tap=true;
       for(let j=0;j<n;j++){ let x=a.p[j*3]*g,y=a.p[j*3+1],z=a.p[j*3+2],e=a.N[j*3]*g,u=a.N[j*3+1],v=a.N[j*3+2];
         if(y<.024){let t=clamp((.024-y)/.036,0,1);t=1-uz*t*t*(3-2*t);x*=t;z=-.004+(z+.004)*t;}   // запястье тоньше: уходит в рукав, не протыкая его
@@ -2715,7 +2735,7 @@ gosti.vs=s=>s.replace('position+aD.xyz*.016*uBlink','position+aD.xyz*.040*uMo').
 // рот: пока звучит реплика, губы идут по буквам; у смеющихся рот приоткрыт
 { const O={а:1,я:1,о:.80,е:.70,є:.70,э:.70,и:.52,і:.42,ї:.45,ы:.5,у:.45,ю:.5,м:0,б:.03,п:.02,в:.12,ф:.10,р:.30,л:.32,н:.22,' ':.10,',':0,'.':0,'…':0,'!':.05,'?':.05,'—':0},T=c=>/[аяоеєиіїуюыэ]/.test(c)?1.25:c===' '?.5:/[.…!?]/.test(c)?3.2:/[,—]/.test(c)?2:.62;
   gosti.rech=(s,u)=>{ s=s.toLowerCase();let n=0;for(const c of s)n+=T(c);let t=u*n;for(const c of s){t-=T(c);if(t<=0)return O[c]??.24;}return 0; };
-  gosti.rot=(f,dt)=>{ let a=0;const on=flyOK&&talk.on;if(on&&scn.sp===f.i){const q=talk.on,s=q.v?q.v.t:String(q.i);a=.62*gosti.rech(s,Math.min(q.t/Math.max(q.d*.86,.5),1));}else if(flyOK&&scn.lg>0&&scn.lw&&scn.lw.includes(f.i))a=.26+.10*Math.sin(G.uTime.value*17.+f.i);f.mo.value+=(a-f.mo.value)*(1-Math.exp(-dt*(a>f.mo.value?34:24)));if(f.mo.value<.002)f.mo.value=0; }; }
+  gosti.rot=(f,dt)=>{ let a=0;const on=flyOK&&talk.on;if(on&&scn.sp===f.i){const q=talk.on,s=q.v?q.v.t:String(q.i);a=q.g9?.66*Math.pow(GOL.amp(),.8):.62*gosti.rech(s,Math.min(q.t/Math.max(q.d*.86,.5),1));}else if(flyOK&&scn.lg>0&&scn.lw&&scn.lw.includes(f.i))a=.26+.10*Math.sin(G.uTime.value*17.+f.i);f.mo.value+=(a-f.mo.value)*(1-Math.exp(-dt*(a>f.mo.value?34:24)));if(f.mo.value<.002)f.mo.value=0; }; }
 gosti.fs=s=>{const i=s.indexOf('void main(){if(uRoom>.5&&vW.z>-1.21)discard;');return s.slice(0,i).replace('uniform float uPaint,uSk,uOld,uPh,uFill;','uniform float uPaint,uSk,uOld,uPh,uFill,uBlink;')+/*glsl*/`uniform sampler2D uAt,uBd;uniform vec3 uHr;uniform vec4 uEy[2],uEh;uniform mat3 uIa;uniform vec2 uDy;uniform vec4 uTj,uTt;uniform float uLp;uniform vec3 uTn;
     vec2 veko(vec2 u){vec2 p=(uIa*vec3(u,1.)).xy;for(int k=0;k<2;k++){vec4 e=k==0?uEy[0]:uEy[1];vec2 h=k==0?uEh.xy:uEh.zw;float t=(p.x-e.x)/(e.z-e.x);if(t<-.06||t>1.06)continue;float s=max(4.*t*(1.-t),0.),y0=mix(e.y,e.w,t),a=y0-h.x*s,b=y0+h.y*s,B=(h.x+h.y)*.62,L=mix(a,b,uBlink),q=a-B;if(p.y>q&&p.y<=L+.5)u+=uDy*(a-1.-B*(L-p.y)/max(L-q,1.)*(1.-1./max(B,1.))-p.y);}return u;}
     void main(){if(uRoom>.5&&vW.z>-1.21)discard;
@@ -2836,7 +2856,7 @@ const posuda={n:0,p:null};posuda.load=()=>posuda.p||(posuda.p=posuda.go());posud
   K.lay=()=>{ const W=innerWidth,H=innerHeight,a=W/H,hf=a<16/9?clamp(a/.8356,.42,1):a*9/16,cf=hf>1?1-hf/2:hf/2+.36*(1-hf),h=hf*H,w=h*16/9,m=hf<.98?'linear-gradient(transparent,#000 11%,#000 89%,transparent)':'none',t=Math.tan(AT.fov*Math.PI/360)/hf;
     K.R={x:(W-w)/2,y:(cf-hf/2)*H,w,h,m:hf<.98};Object.assign(v.style,{width:w+'px',height:h+'px',left:(W-w)/2+'px',top:(cf-hf/2)*H+'px',maskImage:m,webkitMaskImage:m});document.documentElement.style.setProperty('--ax',a>=1?((W-w)/2+.638*w).toFixed(0)+'px':'50%');hud.toggle('kv',a<1);K.zoom=2*Math.atan(t)/THREE.MathUtils.degToRad(W<H?76:66);K.pit=AT.pitch-Math.atan((.5-cf)*2*t); };
   addEventListener('resize',()=>{if(K.s||K.k>0)K.lay();});
-  const label=()=>{const f=guide.on||TOUCH||!controls.isLocked;sk.textContent=K.s===3?(f?'Отойти':'S · Отойти'):f?'Пропустить':'Пробел: пропустить';};
+  const label=()=>{const f=guide.on||TOUCH||!controls.isLocked;sk.style.visibility=K.s===3&&RT.on?'hidden':'';sk.textContent=K.s===3?(f?'Отойти':'S · Отойти'):f?'Пропустить':'Пробел: пропустить';};
   const mute=()=>{const s=K.src;K.src=null;if(s&&snd.ctx){s.q.gain.setTargetAtTime(0,snd.ctx.currentTime,.06);try{s.stop(snd.ctx.currentTime+.4);}catch(_){}}};
   K.mute=mute;
   // подойти к стойке; false — ролика нет, пусть работает старый способ
@@ -2848,8 +2868,8 @@ const posuda={n:0,p:null};posuda.load=()=>posuda.p||(posuda.p=posuda.go());posud
     if(v.readyState>0&&v.currentTime>.02)v.currentTime=0;const p=v.play();if(p&&p.then)p.then(()=>{if(K.s!==2)v.pause();},()=>{});return true; };
   // вернуть управление; картинка при этом растворяется
   const free=(T,sip)=>{ K.s=0;K.k0=K.k;K.out=T;K.o=0;K.sip=sip;mute();hud.remove('kino');controls.enabled=!guide.on;startGuide();guide.pg=guide.pitch;talk.gap=0; };
-  K.leave=()=>{ if(!K.s||K.s===4)return;K.esc=performance.now();if(absn.s===1)absn.fill();free(.9,false); };
-  K.drink=()=>{ if(K.s===3){K.s=4;son.glass();}else if(!K.s&&!son.on){K.lay();veilGo(()=>son.begin());} };
+  K.leave=()=>{ if(!K.s||K.s===4)return;sk.style.visibility='';RT.on&&RT.off();K.esc=performance.now();if(absn.s===1)absn.fill();free(.9,false); };
+  K.drink=()=>{ sk.style.visibility='';if(K.s===3){K.s=4;son.glass();}else if(!K.s&&!son.on){K.lay();veilGo(()=>son.begin());} };
   const wait=()=>{ K.s=3;absn.fill();if(v.duration>MAIN+1){v.currentTime=MAIN+.01;const p=v.play();p&&p.catch&&p.catch(()=>{});}else v.pause();label(); };
   K.skip=()=>{ if(K.s===3){K.leave();return;}if(K.s!==2)return;K.k=1;mute();if(talk.on&&talk.on.i===8)hush();wait(); };
   sk.addEventListener('click',e=>{if(K.s){e.stopImmediatePropagation();K.skip();}},true);
@@ -2904,7 +2924,7 @@ const posuda={n:0,p:null};posuda.load=()=>posuda.p||(posuda.p=posuda.go());posud
   S.far=4.2;
   // полёт остановился: дальше герой стоит на месте
   S.start=()=>{ if(S.s)return;mode='walk';pos.set(camera.position.x,1.66,camera.position.z);S.dy=camera.position.y-1.66;hud.remove('fly');hud.add('walk');hud.add('scn');setZone('g');lens.k=0;applyLens();wave.on=false;pj.on=false;orig.m.visible=false;
-    S.s=1;S.t=0;S.lock=S.busy=true;S.far=.01;LIFE.k=1;controls.enabled=!guide.on;startGuide();gEl('skip').textContent=guide.on||TOUCH?'Пропустить':'Пробел: пропустить'; };
+    S.s=1;S.t=0;S.lock=S.busy=true;S.far=.01;LIFE.k=1;controls.enabled=!guide.on;startGuide();gEl('skip').textContent=guide.on||TOUCH?'Пропустить':'Пробел: пропустить';RT.begin(); };
   const leaveTray=()=>{ uT.w=0;const c=Math.cos(F.ry),s=Math.sin(F.ry),T=uT;ofic.tray.position.set(F.x+T.x*c+T.z*s,m.position.y+T.y,F.z-T.x*s+T.z*c);ofic.tray.rotation.y=F.ry;ofic.tray.visible=true; };
   // для снимка с места художника официант на миг стоит как на холсте
   S.still=on=>{ if(on){S.sv=[F.x,F.z,F.ry,go.toArray(),uT.w,ofic.tray.visible,S.gone,of2?of2.t:0];if(of2)of2.t=0;S.hide(false);go.set(0,0,0,0);uT.w=1;ofic.tray.visible=false;set(S.X0,S.Z0,S.R0);S.kin&&S.kin(true);if(of2&&of2.on)of2.step();}else if(S.sv){const q=S.sv;S.sv=null;set(q[0],q[1],q[2]);go.fromArray(q[3]);uT.w=q[4];ofic.tray.visible=q[5];S.hide(!!q[6]);if(of2){of2.t=q[7];of2.on&&of2.step();}S.kin&&S.kin(false);} };
@@ -2922,7 +2942,7 @@ const posuda={n:0,p:null};posuda.load=()=>posuda.p||(posuda.p=posuda.go());posud
     else if(S.s===4){go.z=B*(1-sm((t-.35)/1.6));go.w=sm((t-.75)/1.5);if(t>2.6)next();}         // выпрямился, руки сложил
     else if(S.s===5){const a=-2.35;const k=sm(t/1.9);set(F.x,F.z,a*k);S.ph+=dt*3.6;go.x=S.ph;go.y=S.A=.35*Math.sin(Math.PI*clamp(t/1.9,0,1));if(t>1.9){next();d=v=0;}}
     else if(S.s===6){if(walk(AW,dt,.80,-1.25)){next();S.busy=false;S.hide(true);}}
-    else if(S.s===7){if(t>.9){next();S.far=7.5;say('Вінсенте, сідай до нас!','Гість');talk.on.d=3.2;}}
+    else if(S.s===7){if(t>.9){next();S.far=7.5;say('nu');S.sp=9;}}
     else if(S.s===8){if(t>1.6&&S.lock&&S.f<2){S.lock=false;S.canSit=true;hud.remove('scn');tipSpot();}if(t>6.5){gst.goal=0;S.s=9;S.done=true;}}
     S.fork(rt,dt); };
   /* ── развилка: сел за столик или прошёл мимо ── */
@@ -2942,9 +2962,10 @@ const posuda={n:0,p:null};posuda.load=()=>posuda.p||(posuda.p=posuda.go());posud
   const D=folk.find(f=>f.i===0),dm=D.mesh,D0={x:D.x,z:D.z,r:D.ry},D1={x:-2.28,z:-11.36,r:1.50},dc=colliders.filter(c=>Math.hypot(c.x-D0.x,c.z-D0.z)<.02),dG={value:new THREE.Vector2()};
   { const o=dm.material,q=o.clone();q.uniforms={...o.uniforms,uSt:dG};q.vertexShader=o.vertexShader.replace('void main(){','uniform vec2 uSt;void main(){').replace('vec4 w=modelMatrix*vec4(p,1.);','{float L=smoothstep(-.05,.05,position.x),h=max(.86-position.y,0.),s=sin(uSt.x);p.z+=uSt.y*.30*h*mix(-s,s,L);p.y+=uSt.y*(.07*smoothstep(.35,.0,position.y)*mix(max(0.,-cos(uSt.x)),max(0.,cos(uSt.x)),L)-.008*(1.-cos(2.*uSt.x)));}vec4 w=modelMatrix*vec4(p,1.);');S.dOk=q.vertexShader.includes('uSt.y*.30');dm.material=q;dm.frustumCulled=false; }
   const man=(k,st)=>{ S.mk=k;D.x=D0.x+(D1.x-D0.x)*k;D.z=D0.z+(D1.z-D0.z)*k;D.ry=D0.r+(D1.r-D0.r)*sm(k*1.5);dm.position.x=D.x;dm.position.z=D.z;dm.rotation.y=D.ry;dG.value.set(k*7.2,st);for(const c of dc){c.x=D.x;c.z=D.z;} };
+  S.manTo=(x,z,r,ph,st)=>{D.x=x;D.z=z;D.ry=r;dm.position.x=x;dm.position.z=z;dm.rotation.y=r;dG.value.set(ph,st);for(const c of dc){c.x=x;c.z=z;}};S.man0=()=>{if(S.g===0||S.g===7)man(0,0);};
   const wide=on=>{for(const c of dc)c.r=on?.82:.27;nMemo.clear();};
   let q=[],qt=0,ft=0,A0=null,after=null,mv=0,gt=0,slide=0;
-  S.zero=()=>{ S.f=0;S.h=0;S.g=0;S.pass=S.canSit=S.sat=S.told=false;S.lg=0;S.sp=-1;q=[];qt=0;after=null;mv=0;slide=0;chair(0);man(0,0);wide(false); };
+  S.zero=()=>{ RT.off&&RT.off();dama.said=false;GOL.said={};GOL.c=0;S.f=0;S.h=0;S.g=0;S.pass=S.canSit=S.sat=S.told=false;S.lg=0;S.sp=-1;q=[];qt=0;after=null;mv=0;slide=0;chair(0);man(0,0);wide(false); };
   S.kin=on=>{ if(on){S.kv=[S.ck,S.mk];chair(0);man(0,0);}else{chair(S.kv[0]);man(S.kv[1],0);} };
   const laugh=(w,x,z,g=.20)=>{S.lg=2.2;S.lw=w;snd.play('laugh',g,{lp:4200,pan:snd.pan(x,z),r:.95+Math.random()*.12});};
   const line=(a,txt,who,sp,d,fn)=>q.push({a,txt,who,sp,d,fn});             // пауза, слова, кто, чья голова, сколько держать
@@ -2959,24 +2980,25 @@ const posuda={n:0,p:null};posuda.load=()=>posuda.p||(posuda.p=posuda.go());posud
     if(S.canSit&&!S.g){pickR.setFromCamera(pickV.set(nx,ny),camera);const r=pickR.ray;if(r.distanceToPoint(V(CT.x,.55,CT.z))<.40&&r.direction.dot(V(CT.x,.55,CT.z).sub(r.origin))>0&&wallHit(pos.x,pos.z,CT.x,CT.z)>.95){S.sit();return true;}}
     if(kDam()){pickR.setFromCamera(pickV.set(nx,ny),camera);const r=pickR.ray,h=(x,y,z,e)=>{const q=V(x,y,z);return r.distanceToPoint(q)<e&&r.direction.dot(q.sub(r.origin))>0;};if((h(-4.58,.50,-16.80,.36)||h(-3.86,1.04,-16.30,.24)||h(-3.66,.80,-16.22,.30)||h(-4.10,.72,-16.40,.26))&&Math.hypot(pos.x+4.1,pos.z+16.4)<7.5&&wallHit(pos.x,pos.z,-4.58,-16.80)>.95){S.sit(1);return true;}}
     if(S.f===1)S.f=0;return false; };
-  addEventListener('keydown',e=>{if(e.code==='KeyE'&&!e.repeat&&mode==='walk'){if(S.f===3)S.up();else if(S.canSit&&!S.g&&Math.hypot(pos.x-CT.x,pos.z-CT.z)<1.3)S.sit();else if(kDam()&&Math.hypot(pos.x+4.56,pos.z+16.80)<1.9)S.sit(1);}});
+  addEventListener('keydown',e=>{if(e.code==='KeyE'&&!e.repeat&&mode==='walk'&&!RT.on){if(S.f===3)S.up();else if(S.canSit&&!S.g&&Math.hypot(pos.x-CT.x,pos.z-CT.z)<1.3)S.sit();else if(kDam()&&Math.hypot(pos.x+4.56,pos.z+16.80)<1.9)S.sit(1);}});
   S.fork=(rt,dt)=>{ if(S.s<8||mode!=='walk')return;S.lg=Math.max(0,S.lg-dt);
     if(slide<1&&S.s>=8&&S.t>.5||slide>0&&slide<1){if(slide===0)snd.play('wd1',.12,{pan:snd.pan(.6,-9.1),r:.7});slide=Math.min(1,slide+rt/1.5);chair(sm(slide));if(slide===1)nMemo.clear();}
     // очередь реплик
-    if(q.length&&!talk.on){qt+=dt;if(qt>q[0].a){const l=q.shift();qt=0;S.sp=l.sp;if(l.txt){say(l.txt,l.who);talk.on.d=l.d;}if(l.fn)l.fn();}}else if(!talk.on)S.sp=-1;
+    if(q.length&&!talk.on){qt+=dt;if(qt>q[0].a){const l=q.shift();qt=0;S.sp=l.sp;if(l.txt){say(l.txt,l.who);if(l.d)talk.on.d=l.d;}if(l.fn)l.fn();}}else if(!talk.on)S.sp=-1;
     // за столиком
     if(S.f===1&&!guide.go){if(Math.hypot(pos.x-SD[0],pos.z-SD[1])<.45){S.f=2;ft=0;grab();S.lock=true;S.far=3.2;}else S.f=0;}
     else if(S.f===2){ft+=rt;const k=sm(ft/2.1),j=sm(ft/1.5),y=sm((ft-.5)/1.6);pos.x=A0.x+(SP[0]-A0.x)*j;pos.z=A0.z+(SP[1]-A0.z)*j;S.h=-.44*y;face(FC[0],FC[1],k);if(ft>2.15){S.f=3;ft=0;if(!S.at&&!S.sat){S.sat=true;
-        line(1.0,'Ну що, Вінсенте, у тебе купили хоча б одну картину?','Гість у капелюсі',9,4.2);line(.3,'','',-1,0,()=>{laugh([8,9],.2,-10.2);});line(1.9,'А чому небо в тебе таке… неспокійне?','Сивий гість',8,3.8);line(1.7,'Його брат годує. Дорослий чоловік…','Шепіт за спиною',-1,3.8);line(.2,'','',-1,0,()=>{laugh([2,3,4],-1.2,-9.2,.15);S.told=true;});}}}
-    else if(S.f===3)ft+=rt;
-    else if(S.f===4){ft+=rt;const k=sm((ft-.25)/1.5),y=sm(ft/1.3);pos.x=A0.x+(SD[0]-A0.x)*k;pos.z=A0.z+(SD[1]-A0.z)*k;S.h=A0.h*(1-y);if(ft>1.8){S.f=0;S.h=0;S.lock=false;if(!S.at)S.pass=true;S.far=4.2;nMemo.clear();vel.set(0,0,0);const a=after;after=null;if(a===0)goSpot(0);else if(a)goTo(a[0],a[1]);}}
+        line(1.0,'namal','',9,0);line(.1,'','',-1,0,()=>{laugh([8,9],.2,-10.2);});line(1.5,'brat','',8,0);line(.2,'','',-1,0,()=>{laugh([2,3,4],-1.2,-9.2,.15);});line(2.0,'godi','',-1,0);line(.2,'','',-1,0,()=>{S.told=true;});}}}
+    else if(S.f===3){ft+=rt;if(S.at&&!dama.said&&ft>1.5){dama.said=true;line(0,'znaju','',40,0);line(1.5,'vyzn','',40,0);}}
+    else if(S.f===4){ft+=rt;const k=sm((ft-.25)/1.5),y=sm(ft/1.3);pos.x=A0.x+(SD[0]-A0.x)*k;pos.z=A0.z+(SD[1]-A0.z)*k;S.h=A0.h*(1-y);if(ft>1.8){S.f=0;S.h=0;S.lock=false;S.far=4.2;nMemo.clear();vel.set(0,0,0);const a=after;after=null;if(a===0)goSpot(0);else if(a)goTo(a[0],a[1]);}}
+    GOL.step(rt,S,q);
     // в дверях
     const dd=Math.hypot(pos.x-D1.x,pos.z-D1.z);
     if(!S.pass&&S.f<2&&!S.g&&!S.lock&&pos.x>-2.3&&dd<3.1&&(pos.x<-.1||guide.go&&dd<2.6)){S.g=1;S.f=0;S.canSit=false;mv=0;wide(true);S.far=4.2;hush();laugh([8,9,4],-.1,-10.1);}
-    if(S.g===1){mv=Math.min(1,mv+dt/1.25);man(sm(mv),Math.sin(Math.PI*mv));if(mv===1&&dd<2.0){S.g=2;line(.5,'О, художник! З нами, значить, не сідаєш?','Чоловік у дверях',0,3.8);line(.9,'Випий зі мною. Я пригощаю, у тебе ж однаково грошей нема.','Чоловік у дверях',0,4.8,()=>{S.wt=true;});}}
+    if(S.g===1){mv=Math.min(1,mv+dt/1.25);man(sm(mv),Math.sin(Math.PI*mv));if(mv===1&&dd<2.0){S.g=2;line(.5,'trid','',0,0,()=>{S.wt=true;});}}
     else if(S.g===2){if(S.wt&&!talk.on&&!q.length){S.wt=false;S.g=3;gt=0;}}
     else if(S.g===3){gt+=dt;if(gt>.5&&(keys.has('f')||guide.fwd||stick.y<-.4)||gt>6){S.g=4;gt=0;}}
-    else if(S.g===4){gt+=dt;if(gt>1.1){S.g=5;gt=0;line(0,'Ну йди, йди. Малюй свої зірки.','Чоловік у дверях',0,3.6);}}
+    else if(S.g===4){gt+=dt;if(gt>1.1){S.g=5;gt=0;line(0,'jdy','',0,0);}}
     else if(S.g===5){gt+=dt;if(gt>1.5){S.g=6;mv=1;}}
     else if(S.g===6){mv=Math.max(0,mv-dt/1.7);man(sm(mv),.9*Math.sin(Math.PI*mv));if(mv===0){S.g=7;S.pass=true;wide(false);}} };
   S.reset();
@@ -3178,7 +3200,7 @@ const son=(()=>{ const N=SON.o.length+1,OT=new Float32Array(N*4*4),tO=new THREE.
   // насколько каждый предмет меняется: рост/сжатие, вытягивание, наклон, изгиб
   const A={beam:[0,0,0,0],lamp:[.22,.30,.10,.05],chair:[.80,.26,.16,.10],table:[.42,.42,.07,.05],curt:[.05,.10,.03,.10],pic:[.42,.10,.16,0],urn:[.36,.26,.08,.10],bottle:[.62,.34,.13,.32],small:[1.05,.2,.25,0]};
   S.pose=(t)=>{ const K=S.P.dr;
-    for(let i=0;i<OB.length;i++){ const e=OB[i],q=A[e.t],k0=smooth(clamp(K*1.55-e.on*.55,0,1)),k=k0*e.am,h=S.hw>0&&e.h||{},w=e.h?S.hw:0,g=q[0]*(ev(e,i,t,0)+.12*ns(e,t))*k*(1-w)+(w>0?h.g(t)*k0*w:0),v=ev(e,i,t,1)*.85*k*(1-w)+(w>0?(h.v===undefined?ev(e,i,t,1)*.85*k:h.v*k0)*w:0)+.15*n2(e,t)*k;
+    for(let i=0;i<OB.length;i++){ const e=OB[i],q=A[e.t],k0=smooth(clamp(K*1.55-e.on*.55,0,1))*(e.her===undefined?(e.her=(e.t==='chair'||e.t==='table'||e.t==='small')&&Math.hypot(e.p[0]+4.0,e.p[2]+16.5)<.85?0:1):e.her),k=k0*e.am,h=S.hw>0&&e.h||{},w=e.h?S.hw:0,g=q[0]*(ev(e,i,t,0)+.12*ns(e,t))*k*(1-w)+(w>0?h.g(t)*k0*w:0),v=ev(e,i,t,1)*.85*k*(1-w)+(w>0?(h.v===undefined?ev(e,i,t,1)*.85*k:h.v*k0)*w:0)+.15*n2(e,t)*k;
       let s=Math.exp(g),sy=s*Math.exp(q[1]*v),sx=s*Math.exp(-.5*q[1]*v),ox=0,oy=0,oz=0,yaw=q[2]*1.6*ns(e,t*.8+3)*k,pi=q[2]*n2(e,t*.9+5)*k,ro=q[2]*ns(e,t*.7+9)*k,bd=q[3]*n2(e,t*1.1)*k,tw=0;
       if(e.t==='bottle'&&e.p[0]<-6.9){ox=Math.max(0,s-1)*.30;bd*=1;}
       if(e.t==='chair'){const o=Math.max(0,s-1)*.42;ox=e.out[0]*o;oz=e.out[1]*o;yaw*=2.2;oy=Math.max(0,n2(e,t*.6+1)-.25)*.35*k*S.P.up;}
@@ -3434,8 +3456,8 @@ const son=(()=>{ const N=SON.o.length+1,OT=new Float32Array(N*4*4),tO=new THREE.
   S.move=dt=>{ const t=S.t;
     if(S.ph===3){ const b=Math.sin(G.uTime.value*1.3)*.004;pos.set(K.AT.x,1.66,K.AT.z);camera.quaternion.setFromEuler(sE.set(K.pit,K.AT.yaw,0));camera.position.set(pos.x,pos.y+b,pos.z);return; }
     if(S.ph===2){glide();return;}
-    const tw=wt(t),x=cr(tw,1),z=cr(tw,2),b=Math.sin(t*3.6)*.009*L(t,5,7);pos.set(x,1.66,z);camera.position.set(x+Math.sin(t*1.8)*.012,1.66+b,z);const tall=innerWidth<innerHeight?1-L(t,6.5,12):0;camera.quaternion.setFromEuler(sE.set(cr(tw,4)-.20*tall+.004*Math.sin(t*1.3),cr(tw,3)+.05*tall,.012*Math.sin(t*.7)));zoom=cr(tw,5)/66;applyLens();
-    S.mv*=Math.exp(-dt*1.2);if(S.ph===1&&t>.8&&(S.mv>55||keys.size&&[...keys].some(k=>k!=='run')||Math.hypot(stick.x,stick.y)>.12||guide.go||guide.fwd||guide.hold||dragged&&ptr.size>0))S.release(); };
+    const tw=wt(t),x=cr(tw,1),z=cr(tw,2),b=Math.sin(t*3.6)*.009*L(t,5,7);pos.set(x,1.66,z);camera.position.set(x+Math.sin(t*1.8)*.012,1.66+b,z);const tall=innerWidth<innerHeight?1-L(t,6.5,12):0;if(RT.on)RT.bz=[cr(tw,4)-.20*tall+.004*Math.sin(t*1.3),cr(tw,3)+.05*tall].reverse();camera.quaternion.setFromEuler(sE.set(cr(tw,4)-.20*tall+.004*Math.sin(t*1.3),cr(tw,3)+.05*tall,.012*Math.sin(t*.7)));zoom=cr(tw,5)/66;applyLens();
+    S.mv*=Math.exp(-dt*1.2);if(S.ph===1&&!RT.on&&t>.8&&(S.mv>55||keys.size&&[...keys].some(k=>k!=='run')||Math.hypot(stick.x,stick.y)>.12||guide.go||guide.fwd||guide.hold||dragged&&ptr.size>0))S.release(); };
   S.release=()=>{ if(!S.lead)return;S.lead=false;const g=guide.go,f=guide.fwd,h=guide.hold;zoom=Math.min(1,zoom);vel.set(0,0,0);controls.enabled=!guide.on;startGuide();guide.pg=guide.pitch;if(g){g.y0=guide.yaw;g.p0=guide.pitch;guide.go=g;}if(f){guide.fwd=f;guide.f0=G.uTime.value;}if(h){guide.hold=h;guide.h0=G.uTime.value;guide.g0=guide.goal=guide.yaw;}tip.classList.remove('show'); };
   // — пробуждение: огни тянутся шлейфами, краска сходит с домов, и сон относит назад к стойке —
   const gl={q0:new THREE.Quaternion(),q1:new THREE.Quaternion(),q2:new THREE.Quaternion(),T:2.6,J:0},KEY=['dr','bn','ha','nt','pt','up','st','bm','dm','ds','rv'];
@@ -3460,8 +3482,8 @@ const son=(()=>{ const N=SON.o.length+1,OT=new Float32Array(N*4*4),tO=new THREE.
   S.kill=()=>{ if(!S.on)return;gl.lay=0;gl.has=false;S.off();absn.goal=0;absn.k=0;absn.empty();S.sn=0;au.wake();S.to='';end(); };
   S.tick=dt=>{ if(!S.on)return;if(mode!=='walk'){S.kill();return;}S.w+=dt;
     if(S.ph===1){ S.t+=dt;S.score(S.t);P.wh=Math.pow(clamp(S.t/2.4,0,1),1.15);S.rot+=(9*Math.exp(-S.t/.7)+.6)*dt;const z=P.wh*P.wh,R=U.uRW.value;U.uE.value.set((R.x+.519*R.z)*(1-z)+.5*z,(R.y+.272*R.w)*(1-z)+.5*z);
-      hud.toggle('whl',S.t<2.5);if(!S.said&&S.t>3){S.said=true;if(S.n%2===1)say(9);}
-      if(S.lead&&!S.hint&&S.t>7.5){S.hint=true;tip.textContent=TOUCH||guide.on?'Сон ведёт сам. Захотите идти — просто идите':'Сон ведёт сам. Захотите идти — двиньте мышь или нажмите W';tip.classList.add('show');}if(S.hint&&S.t>13)tip.classList.remove('show');
+      hud.toggle('whl',S.t<2.5);if(!S.said&&S.t>3){S.said=true;if(S.n%2===1&&!RT.on)say(9);}
+      if(S.lead&&!RT.on&&!S.hint&&S.t>7.5){S.hint=true;tip.textContent=TOUCH||guide.on?'Сон ведёт сам. Захотите идти — просто идите':'Сон ведёт сам. Захотите идти — двиньте мышь или нажмите W';tip.classList.add('show');}if(S.hint&&S.t>13)tip.classList.remove('show');
       S.so=clamp(S.so+(S.outd()&&S.t>12?dt/6.5:-dt/4),0,1);S.ou=clamp(S.ou+(S.outd()?dt/1.5:-dt/1.1),0,1);S.apply(dt);au.step(S.t);
       if(S.t>S.T)S.wake('bar');else if(!S.lead&&zone!=='g')S.wake('here'); }
     else if(S.ph===2){ S.t+=dt;const bar=S.to==='bar',E=S.e0,D=gl.J+gl.T,w=S.w,u=clamp((w-gl.J)/gl.T,0,1),e=bar?1-s3((w-.2-gl.J*.6)/(gl.T*.86)):1-s3((w-.25)/1.7);for(const k of KEY)P[k]=E[k]*e;
@@ -3515,7 +3537,96 @@ const son=(()=>{ const N=SON.o.length+1,OT=new Float32Array(N*4*4),tO=new THREE.
 function dreamOn(){return flyOK&&son.on;}
 panOK=true;
 setTimeout(()=>{gosti.load().catch(e=>console.warn('гости: '+e.message));posuda.load().catch(e=>console.warn('посуда: '+e.message));},900);
-window.painting={gosti,dama,of2,posuda,scn,ofic,LIFE,pan,salonG,tour,UPATH,DPATH,stepY,hod,movers,ladies,son,sled,plen,OFQ,xSet,kino,pj,spline:splineAt,home,skipFly,blink,smokeM,wish,mir2:mir,fly:{ROUTE,flyAt,wave,gst,orig,scene,hallG,T:()=>tr},up:{absn,climb,zone:()=>zone,setZone,host,talk,say,snd,mir,fireG,hallG,VOD,collU,boxU,vel},salonG,SAL,folk2,shutA:shut,newTrees,oldCrowns,G,starsM:()=>starsM,skyG,moths,paper,open_,shut,shutM:()=>shutM,sky,THREE,rings,SPOT,guide,goSpot,goTo,findPath,aimAt,wallHit,guideOn,ringsOn,guideTags,collide,busyAt,folk,lady,lady2,CITY,key:()=>{paintGoal=1-paintGoal;},step,render:draw,stop:()=>{auto=false},pos,camera,keys,enter,exit,colliders,boxes,mode:()=>mode,uDis,renderer};
+for(const f of folk)if(f.i===12||f.i===13){f.mesh.removeFromParent();f.up=1;}
+/* ───────────── МАРШРУТ ─────────────
+   Персонаж идёт сам, зритель только смотрит по сторонам. Вечер: приглашение → столик → дверь → хозяйка → женщина в зелёном → абсент.
+   Под абсентом: зал → дверь → столики → центр площади, и там управление отдаётся целиком. */
+{ const S=scn,R=RT,N=son,K=kino,tip=gEl('tip'),E9=new THREE.Euler(0,0,0,'YXZ'),dir=new THREE.Vector3(),sm=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+  Object.assign(R,{y:0,p:0,vy:0,vp:0,idle:9,kx:0,ky:0,w:null,v:0,v1:1,face:null,bz:null,ly:0,lp:0,pt:0,bb:1,rl:0,ok:false,g:null,tt:-1,n:0});
+  // взгляд рукой: мышь, палец, стрелки; через три секунды покоя взгляд сам мягко возвращается на дорогу
+  R.nudge=(dx,dy)=>{ R.y+=clamp(dx,-.25,.25);R.p=clamp(R.p+clamp(dy,-.25,.25),-1.15,1.25);R.idle=0;R.vy=R.vp=0;R.used=true; };
+  const KX={ArrowLeft:[1,0],KeyA:[1,0],ArrowRight:[-1,0],KeyD:[-1,0],ArrowUp:[0,1],KeyW:[0,1],ArrowDown:[0,-1],KeyS:[0,-1]},held=new Set();
+  R.key=(c,on)=>{ if(!KX[c])return false;if(on)held.add(c);else held.delete(c);R.kx=R.ky=0;for(const k of held){R.kx+=KX[k][0];R.ky+=KX[k][1];}return true; };
+  addEventListener('keyup',e=>R.key(e.code,0));addEventListener('blur',()=>{held.clear();R.kx=R.ky=0;});
+  document.addEventListener('mousemove',e=>{if(R.on&&mode==='walk'&&controls.isLocked&&!K.s)R.nudge(-e.movementX*.0017,-e.movementY*.0017);});
+  // дорога: плавная линия через точки; скорость меняется без толчков
+  R.path=(P,v=1)=>{ const Q=[[pos.x,pos.z]];for(const b of P){const a=Q[Q.length-1],n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/.35));for(let k=1;k<=n;k++)Q.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}
+    const c=new THREE.CatmullRomCurve3(Q.map(p=>V(p[0],0,p[1])),false,'centripetal');c.arcLengthDivisions=Math.min(2400,Q.length*20);c.updateArcLengths();const L0=c.getLength(),n=Math.max(8,Math.ceil(L0/.03)+1);let X=new Float32Array(n),Z=new Float32Array(n);
+    for(let i=0;i<n;i++){const p=c.getPointAt(i/(n-1));X[i]=p.x;Z[i]=p.z;}const r=Math.min(13,Math.floor(n/5));if(r>0){X=soft(X,r,true);Z=soft(Z,r,true);}
+    const C=new Float32Array(n);for(let i=1;i<n;i++)C[i]=C[i-1]+Math.hypot(X[i]-X[i-1],Z[i]-Z[i-1]);const mk=[];let j0=0;for(const b of P){let m=1e9,j=j0;for(let i=j0;i<n;i++){const d=Math.hypot(X[i]-b[0],Z[i]-b[1]);if(d<m-1e-4){m=d;j=i;}else if(d>m+1.2)break;}mk.push(C[j]);j0=j;}
+    R.w={X,Z,C,n,L:C[n-1],s:0,i:0,mk};R.v1=v; };
+  const at=(w,s)=>{let i=w.i;while(i<w.n-2&&w.C[i+1]<s)i++;while(i>0&&w.C[i]>s)i--;const g=clamp((s-w.C[i])/Math.max(1e-6,w.C[i+1]-w.C[i]),0,1);return[w.X[i]+(w.X[i+1]-w.X[i])*g,w.Z[i]+(w.Z[i+1]-w.Z[i])*g,i];};
+  R.mv=dt=>{ const w=R.w;if(!w){R.v=0;return true;}const left=w.L-w.s,vm=Math.min(R.v1,Math.sqrt(2*.30*left),left*1.5+.02);R.a=(R.a||0)+(clamp((vm-R.v)*3,-1.0,.55)-(R.a||0))*(1-Math.exp(-dt*6));R.v=Math.max(0,R.v+R.a*dt);if(left<.6&&R.v>vm)R.v=vm;
+    w.s=Math.min(w.L,w.s+R.v*dt);const p=at(w,w.s);w.i=p[2];pos.x=p[0];pos.z=p[1];if(w.L-w.s<.008){R.w=null;R.v=R.a=0;}return true; };
+  // куда смотреть: на говорящего, по дороге или так, как ведёт сон
+  const base=()=>{ if(R.bz)return R.bz;if(R.face){const f=R.face(),dx=f[0]-pos.x,dz=f[2]-pos.z;R.ly=Math.atan2(-dx,-dz);R.lp=clamp(Math.atan2(f[1]-camera.position.y,Math.max(.5,Math.hypot(dx,dz))),-.7,1.1);}
+    else if(R.w&&R.w.L-R.w.s>.5){const w=R.w,q=at(w,Math.min(w.L,w.s+1.7)),dx=q[0]-pos.x,dz=q[1]-pos.z;if(Math.hypot(dx,dz)>.25){R.ly=Math.atan2(-dx,-dz);R.lp=R.pt;}}return[R.ly,R.lp]; };
+  R.view=dt=>{ R.idle+=dt;const h=R.kx||guide.hold||0;if(h||R.ky)R.nudge(h*dt*1.15,R.ky*dt*.7);
+    const k=R.used?sm((R.idle-3)/1.6):1,b=base();if(k>0)for(let n=0;n<3;n++){const d=dt/3,o=(R.bz?3.2:2.5);R.vy+=(o*o*k*wrapA(b[0]-R.y)-2*o*R.vy)*d;R.vy=clamp(R.vy,-1.25,1.25);R.y+=R.vy*d;R.vp+=(o*o*k*(b[1]-R.p)-2*o*R.vp)*d;R.vp=clamp(R.vp,-.8,.8);R.p+=R.vp*d;}
+    camera.quaternion.setFromEuler(E9.set(R.p,R.y,R.rl)); };
+  const grabV=()=>{E9.setFromQuaternion(camera.quaternion);R.y=E9.y;R.p=E9.x;R.vy=R.vp=0;};
+  // видит ли зритель того, кто сейчас заговорит
+  const sees=f=>{const p=f();camera.getWorldDirection(dir);const x=p[0]-camera.position.x,y=p[1]-camera.position.y,z=p[2]-camera.position.z;return(dir.x*x+dir.y*y+dir.z*z)/Math.hypot(x,y,z)>.86;};
+  const sec=function*(s){let t=0;while(t<s)t+=yield;},til=function*(f,max=30){let t=0;while(!f()&&t<max)t+=yield;},
+    look=function*(f,max=3.2){R.face=f;let t=0,o=0;while(t<max&&o<.25){const d=yield;t+=d;o=sees(f)?o+d:0;}},
+    tell=function*(k,f,max){if(f)yield*look(f,max);S.sp=GOL.S[k]===undefined||GOL.S[k]>40?-1:GOL.S[k];say(k);yield*til(()=>!talk.on,14);},
+    reach=k=>()=>!R.w||R.w.s>=R.w.mk[k];
+  const mix=(a,b,k)=>()=>{const p=F(a)(),q=F(b)();return p.map((v,i)=>v+(q[i]-v)*k);},F=i=>()=>{const f=folk.find(q=>q.i===i),s=f.mesh.scale.y;return i===0?[f.mesh.position.x,1.57*s,f.mesh.position.z]:[f.x,(f.eye-.05)*s,f.z];},HO=()=>[host.x,1.50*host.mesh.scale.y,host.z],DA=()=>[dama.look[0],dama.look[1]+.03,dama.look[2]];
+  const F98=mix(9,8,.28),F89=mix(8,9,.22);
+  /* — вечер — */
+  const vecher=function*(){
+    yield*til(()=>S.s>=8,90);yield*sec(.25);R.face=F(9);yield*til(()=>S.canSit&&!S.lock,8);yield*sec(.4);
+    R.path([[2.3,-10.68],[.80,-9.02]],.95);yield*til(()=>!R.w,16);S.sit();yield*til(()=>S.f===3,6);
+    { let t=0;while(!S.told&&t<60){if(S.sp===9)R.face=F98;else if(S.sp===8)R.face=F89;else if(talk.on&&talk.on.i==='godi')R.face=()=>[.16,.80,-9.95];t+=yield;} }
+    yield*sec(.7);S.up();R.face=F(3);yield*til(()=>S.f===0,5);
+    // мимо столиков: один шутит, другой разглядывает
+    R.path([[.45,-8.42],[.02,-8.05],[-.16,-7.30],[.45,-6.68],[1.5,-6.52],[2.35,-7.15],[2.62,-8.8],[2.25,-10.5],[1.0,-11.35],[-.6,-11.44],[-1.42,-11.37]],.9);R.pt=-.03;
+    yield*til(reach(0));R.v1=.32;yield*tell('serj',F(3));R.v1=.55;yield*til(()=>!R.w||R.w.s>=R.w.mk[2]-.35);R.v1=.10;yield*tell('ohaj',F(2));R.face=null;R.v1=1.12;
+    // человек в дверях
+    yield*til(()=>S.g>=1||!R.w,25);R.face=F(0);yield*til(()=>S.g>=3,30);yield*sec(.5);S.tap(0,0);yield*til(()=>S.g>=7,14);
+    // зал
+    R.path([[-2.45,-11.52],[-3.4,-11.66],[-4.5,-12.15],[-4.93,-13.3],[-4.98,-14.75]],.95);R.face=null;yield*til(()=>pos.x<-2.75||!R.w,10);S.sp=4;say('tut');yield*til(()=>!talk.on,8);
+    R.face=HO;yield*til(()=>!R.w||Math.hypot(pos.x-host.x,pos.z-host.z)<3.4,12);yield*look(HO,2);S.sp=-1;say(0);yield*til(()=>!talk.on,8);R.path([[-5.06,-15.55]],.6);yield*til(()=>!R.w,6);yield*sec(.5);say(2);yield*til(()=>!talk.on,8);yield*sec(.4);
+    // женщина в зелёном
+    R.face=DA;R.path([[-5.10,-16.3],[-5.02,-17.10]],.62);yield*til(()=>!R.w,10);S.sit(1);yield*til(()=>S.f===3,6);yield*til(()=>talk.on&&talk.on.i==='vyzn',24);yield*til(()=>!talk.on,9);yield*sec(1.3);S.up();yield*til(()=>S.f===0,5);
+    // абсент: бармен готовит, «Выпить» — по кнопке или через несколько секунд само
+    R.ok=true;R.face=()=>[-6.7,1.35,-16.6];yield*sec(.5);if(absn.s===0)absn.press();yield*til(()=>absn.s===2||N.on,60);{let t=0;while(absn.s===2&&!N.on&&t<7)t+=yield;}if(absn.s===2&&!N.on)absn.press();yield*til(()=>N.on,20);
+  };
+  /* — под абсентом — */
+  const D1=[-2.28,-11.36];
+  const sonnyj=function*(){ N.T=1e5;S.manTo(D1[0],D1[1],1.5,0,0);
+    while(N.ph===1&&N.t<26)yield;R.bz=null;R.face=null;N.release();R.v=.28;R.bb=.35;R.pt=.02;
+    R.path([[-4.72,-15.2],[-4.96,-15.62]],.5);yield*sec(1.0);yield*tell('s_hoz',HO,5);yield*sec(.9);
+    R.face=DA;R.path([[-5.10,-16.25],[-5.03,-16.90],[-4.62,-16.82]],.58);yield*til(reach(1),10);R.h=-.42;yield*til(()=>!R.w,6);yield*sec(.5);yield*tell('s_zhin',DA);yield*sec(1.6);R.h=0;
+    // он стоит в дверях спиной к нам; оборачивается и уступает дорогу
+    R.face=null;R.pt=.03;R.path([[-5.02,-16.86],[-5.10,-16.2],[-4.94,-14.2],[-4.72,-12.75],[-4.1,-11.95],[-3.52,-11.55]],.85);yield*til(reach(3),16);R.face=F(0);yield*sec(.5);
+    for(let t=0;t<2.1;){const k=sm(t/2.1);S.manTo(D1[0],D1[1],1.5+(4.62-1.5)*k,k*5.2,.32*Math.sin(Math.PI*k));t+=yield;}S.manTo(D1[0],D1[1],4.62-2*Math.PI,0,0);yield*til(()=>!R.w,8);yield*tell('s_dver',F(0));yield*sec(.35);
+    R.man=(function*(){const A=[-1.86,-12.34];for(let t=0;t<2.3;){const k=sm(t/2.3),q=sm(k*1.25);S.manTo(D1[0]+(A[0]-D1[0])*q,D1[1]+(A[1]-D1[1])*k,-1.66+1.25*k,k*7.6,.7*Math.sin(Math.PI*k));t+=yield;}yield*til(()=>pos.x>-.2,20);for(let t=0;t<2.6;){const k=sm(t/2.6);S.manTo(...A,-.41+1.05*k,k*4,.22*Math.sin(Math.PI*k));t+=yield;}})();yield*sec(1.5);
+    R.face=null;R.pt=.13;R.path([[-2.45,-11.66],[-1.5,-11.58],[.7,-11.5],[2.2,-10.6],[2.66,-8.9],[2.38,-7.2],[1.5,-6.52],[.55,-6.72],[.12,-7.35],[-.04,-7.95]],.98);yield*til(reach(7),40);R.pt=-.02;yield*til(()=>!R.w||R.w.L-R.w.s<.75,8);
+    // среди столиков: те же люди
+    yield*tell('s_porig',F(4));yield*sec(.5);if(!R.w)R.path([[-.02,-8.2],[.02,-8.5]],.10);yield*tell('s_krad',F(3));yield*sec(.6);yield*tell('s_cher',F(2));yield*sec(.7);yield*tell('s_brat',F(8));yield*sec(.7);yield*tell('s_kap',F(9));yield*sec(.9);
+    // на площадь
+    R.face=null;R.pt=.16;R.path([[.18,-7.4],[.65,-6.7],[1.7,-6.35],[3.6,-5.9],[5.6,-5.3],[7.1,-5.0]],.95);yield*til(reach(2),20);yield*sec(.4);S.sp=-1;say('s_dar');yield*til(()=>!R.w,24);
+    R.face=()=>[11.9,5.9,-13.8];yield*sec(2.6);S.sp=-1;say('s_neb');yield*til(()=>!talk.on,14);R.face=()=>[7.3,3.4,-15];yield*sec(3.2);
+    N.T=N.t+150;R.free=true; };
+  R.begin=()=>{ grabV();R.on=true;R.used=R.ok=R.free=false;R.idle=9;R.face=R.bz=R.w=R.man=null;R.v=R.a=R.rl=0;R.bb=1;R.h=0;R.pt=-.03;R.ly=R.y;R.lp=R.p;R.ss=false;R.tt=0;held.clear();R.kx=R.ky=0;hud.add('rt');talk.in=true;talk.visit=1;talk.said=2;talk.q=[];talk.pool=[4,3,5];R.g=vecher();R.g.next(0);R.n++; };
+  R.off=()=>{ if(!R.on)return;R.on=false;R.hv=0;if(N.on)S.h=0;R.g=R.w=R.bz=R.face=R.man=null;hud.remove('rt');scn.man0&&scn.man0();keys.clear();guide.go=null;guide.hold=guide.fwd=0;vel.set(0,0,0);if(mode==='walk'){controls.enabled=!guide.on;startGuide();guide.pg=guide.pitch;}if(N.on&&N.T>1e4)N.T=N.t+150; };
+  // каждый кадр, после всех движений
+  R.tick=dt=>{ if(!R.on)return;if(mode!=='walk'){R.off();return;}controls.enabled=false;keys.clear();stick.x=stick.y=0;guide.fwd=0;
+    if(N.on&&N.ph!==1){R.off();return;}
+    if(N.on&&!R.ss){R.ss=true;R.g=sonnyj();R.g.next(0);R.idle=9;R.used=false;}
+    if(R.man&&R.man.next(dt).done)R.man=null;
+    if(N.on){R.hv=(R.hv||0)+(3.2*(R.h-S.h)-3.4*(R.hv||0))*dt;S.h+=R.hv*dt;}
+    const r=R.g&&R.g.next(dt);if(!R.on)return;
+    if(R.free||r&&r.done&&R.ss){ R.off();tip.textContent=TOUCH||guide.on?'Дальше идите сами: нажмите, куда хотите подойти':'Дальше идите сами: мышь и клавиши W A S D';tip.classList.add('show');R.tf=7;return; }
+    if(R.tt>=0){R.tt+=dt;const on=R.tt>2.2&&R.tt<9&&!(R.used&&R.tt>5);if(on)tip.textContent=TOUCH?'Он идёт сам. Водите пальцем — смотрите по сторонам':'Он идёт сам. Двигайте мышью — смотрите по сторонам';tip.classList.toggle('show',on);if(R.tt>9.5)R.tt=-1;}
+    if(K.s||K.k>.02&&!N.on){grabV();R.idle=9;R.used=false;return;}
+    if(R.bz&&N.t<.15){R.y=R.bz[0];R.p=R.bz[1];R.vy=R.vp=0;}
+    R.rl+=((R.ss?.010*Math.sin(G.uTime.value*.7):0)-R.rl)*(1-Math.exp(-dt*2));R.view(dt); };
+  R.tipOff=dt=>{if(R.tf>0&&(R.tf-=dt)<=0)tip.classList.remove('show');};
+}
+
+window.painting={RT,GOL,gosti,dama,of2,posuda,scn,ofic,LIFE,pan,salonG,tour,UPATH,DPATH,stepY,hod,movers,ladies,son,sled,plen,OFQ,xSet,kino,pj,spline:splineAt,home,skipFly,blink,smokeM,wish,mir2:mir,fly:{ROUTE,flyAt,wave,gst,orig,scene,hallG,T:()=>tr},up:{absn,climb,zone:()=>zone,setZone,host,talk,say,snd,mir,fireG,hallG,VOD,collU,boxU,vel},salonG,SAL,folk2,shutA:shut,newTrees,oldCrowns,G,starsM:()=>starsM,skyG,moths,paper,open_,shut,shutM:()=>shutM,sky,THREE,rings,SPOT,guide,goSpot,goTo,findPath,aimAt,wallHit,guideOn,ringsOn,guideTags,collide,busyAt,folk,lady,lady2,CITY,key:()=>{paintGoal=1-paintGoal;},step,render:draw,stop:()=>{auto=false},pos,camera,keys,enter,exit,colliders,boxes,mode:()=>mode,uDis,renderer};
 </script>
 </body>
 </html>
