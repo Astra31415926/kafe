@@ -92,7 +92,7 @@ canvas{display:block;position:fixed;inset:0;outline:none}
 /* ТАЙМЕР ДЛЯ ПРАВОК: начало (временный, потом убрать) */
 #tmr{display:none;position:fixed;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));z-index:60;pointer-events:auto;cursor:pointer;align-items:center;gap:12px;padding:7px 15px 7px 9px;border:1px solid #f2c230;border-radius:12px;background:#0a0c18;color:#fff8e6;font-family:Arial,Helvetica,sans-serif;text-align:left;-webkit-tap-highlight-color:transparent}
 #tmr.on{display:flex}#tmr b{font-size:28px;line-height:1;font-variant-numeric:tabular-nums}#tmr span{font-size:14px;line-height:1.25;color:#ffe08a;white-space:nowrap}
-#tmr i{width:34px;height:34px;border-radius:50%;background:#f2c230;position:relative;flex:none}
+#tmr u{text-decoration:none;color:#fff8e6;font-size:13px}#tmr i{width:34px;height:34px;border-radius:50%;background:#f2c230;position:relative;flex:none}
 #tmr i:before{content:"";position:absolute;left:11px;top:10px;width:4px;height:14px;border-left:4px solid #191405;border-right:4px solid #191405}
 #tmr.stop i:before{left:13px;top:9px;width:0;height:0;border-left:12px solid #191405;border-right:0;border-top:8px solid transparent;border-bottom:8px solid transparent}
 #tmr.stop{background:#7a1f12}
@@ -1619,13 +1619,16 @@ let lite=false;function adapt(ms){if(ms>400)return;acc+=ms;if(++cnt<50)return;co
 /* ТАЙМЕР ДЛЯ ПРАВОК: начало (временный, потом убрать). Время идёт от нажатия «Войти в картину»; пауза — клавиша P или нажатие на таймер */
 const TM={t:0,p:false,m:'frame',s:'',NOM:{"Полёт": 0, "Перед кафе": 34.61, "За столиком": 53.85, "Мимо столиков": 87.26, "Человек в дверях": 97.5, "В зале, стойка": 120.43, "Женщина в зелёном": 138.94, "Бармен и абсент": 163.88, "Сон: начало": 193.74, "Сон: зал": 219.74, "Сон: дверь": 239.07, "Сон: выход на террасу": 257.26, "Сон: среди столиков": 270.46, "Сон: площадь": 305.79, "Сон: свободная прогулка": 330.45},sk:false,wv:[],log:[]};
 { const b=gEl('tmr'),n=b.querySelector('b'),c=b.querySelector('span');let sh='';
-  const draw=()=>{const q=Math.floor(TM.t),x=Math.floor(q/60)+':'+String(q%60).padStart(2,'0')+'|'+(TM.p?'Пауза · ':'')+TM.s;if(x===sh)return;sh=x;n.textContent=x.split('|')[0];c.textContent=x.split('|')[1];};
+  const draw=()=>{const q=Math.floor(TM.t),x=Math.floor(q/60)+':'+String(q%60).padStart(2,'0')+'|'+TM.s+'|'+(TOUCH?(TM.p?'Нажмите: дальше':'Нажмите: пауза'):(TM.p?'Щелчок мышью: дальше':'Щелчок мышью: пауза'));if(x===sh)return;sh=x;n.textContent=x.split('|')[0];c.innerHTML=x.split('|')[1]+'<br><u>'+x.split('|')[2]+'</u>';};
   TM.at=s=>{ if(s===TM.s)return;if(TM.sk&&TM.NOM[s]>TM.t)TM.t=TM.NOM[s];if(s!=='Полёт'&&s!=='Перед кафе')TM.sk=false;TM.s=s;TM.log.push([s,+TM.t.toFixed(2)]); };
   TM.tick=dt=>{ if(mode!==TM.m){if(mode==='in'){TM.t=0;TM.s='';TM.sk=false;TM.at('Полёт');}else if(mode==='walk')TM.at('Перед кафе');else if(mode==='out')TM.at('Возвращение');TM.m=mode;b.classList.toggle('on',mode!=='frame');}if(mode!=='frame'){TM.t+=dt;draw();} };
   TM.pause=()=>{ if(mode==='frame')return;TM.p=!TM.p;b.classList.toggle('stop',TM.p);const V=[...document.querySelectorAll('#film video')];
     if(TM.p){TM.wv=V.filter(v=>!v.paused&&!v.ended);TM.wv.forEach(v=>v.pause());snd.ctx&&snd.ctx.suspend();}else{TM.wv.forEach(v=>{const p=v.play();p&&p.catch&&p.catch(()=>{});});TM.wv=[];snd.ctx&&snd.ctx.resume();}draw();b.blur(); };
   b.addEventListener('click',e=>{e.stopPropagation();TM.pause();});b.addEventListener('pointerdown',e=>e.stopPropagation());
   addEventListener('keydown',e=>{ if(e.code==='KeyP'&&!e.repeat&&!e.ctrlKey&&!e.metaKey){e.preventDefault();e.stopImmediatePropagation();TM.pause();}else if(TM.p&&e.code!=='Escape'){e.preventDefault();e.stopImmediatePropagation();} },true);
+  // курсора в сцене нет: щелчок мышью в любом месте — пауза, ещё щелчок — дальше
+  addEventListener('click',e=>{ if(TOUCH||mode==='frame'||e.target.closest&&e.target.closest('button,input,label,#sndPan'))return;if(!controls.isLocked&&dragged)return;
+    if(TM.p||mode!=='walk'||RT.on||scn.s&&scn.s<8||kino.s||son.on&&son.lead){e.preventDefault();e.stopImmediatePropagation();TM.pause();} },true);
   document.addEventListener('visibilitychange',()=>{if(TM.p&&!document.hidden)setTimeout(()=>{if(TM.p){snd.ctx&&snd.ctx.suspend();document.querySelectorAll('#film video').forEach(v=>v.pause());}},0);}); }
 /* ТАЙМЕР: конец */
 let last=performance.now(),auto=true;
